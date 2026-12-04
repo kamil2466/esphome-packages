@@ -43,6 +43,11 @@ Each package has its own tags: `<package>-vX.Y` (e.g. `hcem-08-v1.0`).
 Pin the tag in `ref:` – changes in the repository never update your device
 until you change the tag yourself.
 
+## License
+
+MIT – see [LICENSE](LICENSE). Exception: the `zehnder/` folder is GPL-3.0
+(based on belsander/esphome-zehnder-comfoair) – see [zehnder/LICENSE](zehnder/LICENSE).
+
 ---
 
 ## Po polsku
@@ -52,3 +57,5 @@ tylko część urządzenia – UART, piny i `modbus:` zostają w Twoim configu,
 więc pakiet działa na każdym sterowniku z ESPHome i portem RS485.
 Dołączasz go w sekcji `packages:` jak w przykładzie wyżej, podając
 `modbus_id` swojej magistrali, adres czujnika i własne prefiksy nazw.
+
+Licencja: MIT (folder `zehnder/` – GPL-3.0).
