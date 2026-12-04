@@ -1,16 +1,17 @@
 # ESPHome packages
 
-Ready-to-use ESPHome packages for Modbus RTU sensors and devices.
+Ready-to-use ESPHome packages for Modbus RTU and CAN devices.
 Every package is hardware independent: it contains only the device part
 (`modbus_controller` + entities). Your own device config keeps the UART,
-pins and the `modbus:` component, so a package works on any ESP32/ESP8266
-board or DIN controller running ESPHome that has an RS485 port.
+pins and the `modbus:` / `canbus:` component, so a package works on any ESP32/ESP8266
+board or DIN controller running ESPHome that has the right port (RS485 or CAN).
 
 ## Available packages
 
 | Device | File | Current version |
 |---|---|---|
 | HOTCOLD HCEM-08 – CO2, VOC, temperature, humidity | [`hotcold/hcem-08.yaml`](hotcold/) | `hcem-08-v1.0` |
+| Zehnder ComfoAir Q – ventilation unit over CAN (ComfoNet) | [`zehnder/comfoair-q.yaml`](zehnder/) | testing (`main`) |
 
 ## How to use
 
@@ -46,7 +47,7 @@ until you change the tag yourself.
 
 ## Po polsku
 
-Gotowe pakiety ESPHome do czujników i urządzeń Modbus RTU. Pakiet zawiera
+Gotowe pakiety ESPHome do urządzeń Modbus RTU i CAN. Pakiet zawiera
 tylko część urządzenia – UART, piny i `modbus:` zostają w Twoim configu,
 więc pakiet działa na każdym sterowniku z ESPHome i portem RS485.
 Dołączasz go w sekcji `packages:` jak w przykładzie wyżej, podając

@@ -1,0 +1,13 @@
+# =====================================================================
+#  Zehnder ComfoAir Q – optional thermostat (climate) entity
+#  Add next to comfoair-q.yaml. Switches the temperature profile
+#  (Warm / Normal / Cool) from the extract air temperature.
+#  From belsander/esphome-zehnder-comfoair (GPL-3.0), pinned commit.
+# =====================================================================
+packages:
+  comfoair_climate:
+    url: https://github.com/belsander/esphome-zehnder-comfoair
+    ref: 6ab92cec5dfab7e6a99fdd0972648fd891f00392
+    files:
+      - packages/climate.yml
+    refresh: 1d
