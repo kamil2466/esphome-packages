@@ -1,0 +1,53 @@
+# ESPHome packages
+
+Ready-to-use ESPHome packages for Modbus RTU sensors and devices.
+Every package is hardware independent: it contains only the device part
+(`modbus_controller` + entities). Your own device config keeps the UART,
+pins and the `modbus:` component, so a package works on any ESP32/ESP8266
+board or DIN controller running ESPHome that has an RS485 port.
+
+## Available packages
+
+| Device | File | Current version |
+|---|---|---|
+| HOTCOLD HCEM-08 – CO2, VOC, temperature, humidity | [`hotcold/hcem-08.yaml`](hotcold/) | `hcem-08-v1.0` |
+
+## How to use
+
+Add to your device config (you already have `uart:` and `modbus:` there):
+
+```yaml
+packages:
+  hcem_living_room:
+    url: https://github.com/kamil2466/esphome-packages
+    ref: hcem-08-v1.0          # always pin a version tag
+    files:
+      - path: hotcold/hcem-08.yaml
+        vars:
+          modbus_id: modbus_rs485       # id of your modbus: component
+          address: "1"                  # Modbus address of the sensor
+          id_prefix: hcem_living_room   # unique per sensor
+          name_prefix: "Living room"
+          update_interval: 30s
+    refresh: 1d
+```
+
+More sensors on the same bus: add the package again under another key,
+with a different `address`, `id_prefix` and `name_prefix`.
+A full example config is in [`examples/`](examples/).
+
+### Versions
+
+Each package has its own tags: `<package>-vX.Y` (e.g. `hcem-08-v1.0`).
+Pin the tag in `ref:` – changes in the repository never update your device
+until you change the tag yourself.
+
+---
+
+## Po polsku
+
+Gotowe pakiety ESPHome do czujników i urządzeń Modbus RTU. Pakiet zawiera
+tylko część urządzenia – UART, piny i `modbus:` zostają w Twoim configu,
+więc pakiet działa na każdym sterowniku z ESPHome i portem RS485.
+Dołączasz go w sekcji `packages:` jak w przykładzie wyżej, podając
+`modbus_id` swojej magistrali, adres czujnika i własne prefiksy nazw.

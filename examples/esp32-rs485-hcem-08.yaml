@@ -1,0 +1,52 @@
+# =====================================================================
+#  Example: generic ESP32 + RS485 module (MAX485 or auto-direction)
+#  with one HOTCOLD HCEM-08 sensor
+# =====================================================================
+
+esphome:
+  name: air-quality
+  friendly_name: Air quality
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+uart:
+  - id: uart_rs485
+    tx_pin: GPIO17
+    rx_pin: GPIO16
+    baud_rate: 9600
+    data_bits: 8
+    parity: EVEN        # HCEM-08 factory setting
+    stop_bits: 1
+
+modbus:
+  - id: modbus_rs485
+    uart_id: uart_rs485
+    flow_control_pin: GPIO4   # DE/RE of MAX485 – remove for auto-direction modules
+
+packages:
+  hcem_living_room:
+    url: https://github.com/kamil2466/esphome-packages
+    ref: hcem-08-v1.0
+    files:
+      - path: hotcold/hcem-08.yaml
+        vars:
+          modbus_id: modbus_rs485
+          address: "1"
+          id_prefix: hcem_living_room
+          name_prefix: "Living room"
+          update_interval: 30s
+    refresh: 1d

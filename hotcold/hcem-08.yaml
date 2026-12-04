@@ -1,0 +1,215 @@
+# =====================================================================
+#  HOTCOLD HCEM-08 – CO2, VOC, temperature, humidity (RS485 Modbus RTU)
+#  ESPHome package – hardware independent (needs only an existing `modbus:`)
+#
+#  Required vars:
+#    modbus_id        id of the `modbus:` component in your device config
+#    address          Modbus address set on the DIP switch (factory: 1)
+#    id_prefix        unique prefix for ids, e.g. hcem_salon  (letters, digits, _)
+#    name_prefix      prefix for entity names, e.g. "Living room"
+#    update_interval  polling interval, e.g. 30s
+#
+#  Serial line (factory defaults): 9600 b/s, 8 data bits, parity EVEN, 1 stop bit
+#  Wiring: RTX+ -> A(+), RTX- -> B(-)
+#
+#  Register map – verified on a real HCEM-08 (2026-12-04),
+#  addresses are 0-based (PDU), function 0x03 (holding registers):
+#    0  CO2 [ppm]                 1  CO2 status (1 = OK)
+#    2  VOC [ppb]                 3  VOC status (1 = OK)
+#    5  temperature [0.1 °C]      6  humidity [0.1 %]
+#    7  dew point [0.1 °C]        8  T/RH status (1 = OK)
+#    21 CRC error counter         23 test register, always 1000
+#  Configuration (HOTCOLD docs): 9 password (1234), 10 command, 11 parameter
+#  Source: HOTCOLD HCEM documentation + measurements on the device.
+# =====================================================================
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    offline_skip_updates: 2
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_co2
+    name: "${name_prefix} CO2"
+    register_type: holding
+    address: 0
+    value_type: U_WORD
+    unit_of_measurement: "ppm"
+    device_class: carbon_dioxide
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_voc
+    name: "${name_prefix} VOC"
+    register_type: holding
+    address: 2
+    value_type: U_WORD
+    unit_of_measurement: "ppb"
+    device_class: volatile_organic_compounds_parts
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_temperature
+    name: "${name_prefix} Temperature"
+    register_type: holding
+    address: 5
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_humidity
+    name: "${name_prefix} Humidity"
+    register_type: holding
+    address: 6
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    device_class: humidity
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_dew_point
+    name: "${name_prefix} Dew point"
+    register_type: holding
+    address: 7
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_crc_errors
+    name: "${name_prefix} CRC errors"
+    register_type: holding
+    address: 21
+    value_type: U_WORD
+    entity_category: diagnostic
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_test
+    name: "${name_prefix} Test register (1000 = OK)"
+    register_type: holding
+    address: 23
+    value_type: U_WORD
+    entity_category: diagnostic
+    accuracy_decimals: 0
+
+binary_sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_co2_problem
+    name: "${name_prefix} CO2 sensor problem"
+    register_type: holding
+    address: 1
+    device_class: problem
+    entity_category: diagnostic
+    lambda: |-
+      uint16_t v = (data[item->offset] << 8) | data[item->offset + 1];
+      return v != 1;
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_voc_problem
+    name: "${name_prefix} VOC sensor problem"
+    register_type: holding
+    address: 3
+    device_class: problem
+    entity_category: diagnostic
+    lambda: |-
+      uint16_t v = (data[item->offset] << 8) | data[item->offset + 1];
+      return v != 1;
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_trh_problem
+    name: "${name_prefix} T and RH sensor problem"
+    register_type: holding
+    address: 8
+    device_class: problem
+    entity_category: diagnostic
+    lambda: |-
+      uint16_t v = (data[item->offset] << 8) | data[item->offset + 1];
+      return v != 1;
+
+# ---------------------------------------------------------------------
+#  Configuration: password 1234 -> reg 9, command -> reg 10, parameter -> reg 11
+# ---------------------------------------------------------------------
+button:
+  # Manual CO2 calibration to 400 ppm – only after >= 20 min in fresh outdoor air
+  - platform: template
+    id: ${id_prefix}_co2_calibration
+    name: "${name_prefix} CO2 calibration (400 ppm)"
+    entity_category: config
+    disabled_by_default: true
+    on_press:
+      - lambda: |-
+          std::vector<uint16_t> vals = {1234, 12, 1};
+          id(${id_prefix})->queue_command(
+              esphome::modbus_controller::ModbusCommandItem::create_write_multiple_command(
+                  id(${id_prefix}), 9, vals.size(), vals));
+
+  # Change sensor parity to NONE (to share the bus with other devices),
+  # then soft reset. After that set `parity: NONE` in your uart config.
+  - platform: template
+    id: ${id_prefix}_parity_none
+    name: "${name_prefix} Set parity NONE"
+    entity_category: config
+    disabled_by_default: true
+    on_press:
+      - lambda: |-
+          std::vector<uint16_t> vals = {1234, 3, 0};
+          id(${id_prefix})->queue_command(
+              esphome::modbus_controller::ModbusCommandItem::create_write_multiple_command(
+                  id(${id_prefix}), 9, vals.size(), vals));
+      - delay: 500ms
+      - lambda: |-
+          std::vector<uint16_t> vals = {1234, 8, 0};
+          id(${id_prefix})->queue_command(
+              esphome::modbus_controller::ModbusCommandItem::create_write_multiple_command(
+                  id(${id_prefix}), 9, vals.size(), vals));
+
+switch:
+  # CO2 automatic baseline calibration (ABC) – turn off in rooms that never
+  # see fresh air (~400 ppm), e.g. permanently occupied spaces
+  - platform: template
+    id: ${id_prefix}_co2_abc
+    name: "${name_prefix} CO2 auto calibration"
+    entity_category: config
+    disabled_by_default: true
+    optimistic: true
+    restore_mode: DISABLED
+    turn_on_action:
+      - lambda: |-
+          std::vector<uint16_t> vals = {1234, 11, 1};
+          id(${id_prefix})->queue_command(
+              esphome::modbus_controller::ModbusCommandItem::create_write_multiple_command(
+                  id(${id_prefix}), 9, vals.size(), vals));
+    turn_off_action:
+      - lambda: |-
+          std::vector<uint16_t> vals = {1234, 11, 0};
+          id(${id_prefix})->queue_command(
+              esphome::modbus_controller::ModbusCommandItem::create_write_multiple_command(
+                  id(${id_prefix}), 9, vals.size(), vals));
