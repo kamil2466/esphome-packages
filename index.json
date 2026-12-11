@@ -24,6 +24,18 @@
       },
       "protocol": "can-raw",
       "path": "battery/pylontech-can.bramka.json"
+    },
+    {
+      "id": "ropam-neogsm-ip-64",
+      "version": "1.0",
+      "manufacturer": "Ropam",
+      "model": "NeoGSM-IP-64",
+      "description": {
+        "pl": "Centrala alarmowa: wejścia, wyjścia, temperatury, wilgotność, zasilanie, awarie (Modbus TCP)",
+        "en": "Alarm panel: inputs, outputs, temperatures, humidity, power, troubles (Modbus TCP)"
+      },
+      "protocol": "modbus-tcp",
+      "path": "ropam/neogsm-ip-64.bramka.json"
     }
   ]
 }

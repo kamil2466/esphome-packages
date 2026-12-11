@@ -1,0 +1,563 @@
+{
+  "schema": 1,
+  "id": "ropam-neogsm-ip-64",
+  "version": "1.0",
+  "manufacturer": "Ropam",
+  "model": "NeoGSM-IP-64",
+  "description": {
+    "pl": "Centrala alarmowa: wejścia, wyjścia, temperatury, wilgotność, zasilanie, awarie (Modbus TCP)",
+    "en": "Alarm panel: inputs, outputs, temperatures, humidity, power, troubles (Modbus TCP)"
+  },
+  "protocol": "modbus-tcp",
+  "defaults": {
+    "address": 1,
+    "port": 502,
+    "poll_s": 2
+  },
+  "notes": {
+    "pl": "Według noty Ropam „MODBUS TCP/IP – protokół integracji z centralą alarmową” (NeoGSMIP64 od sv 1.4). W NeoGSMIPManager64 zaznacz „Włącz serwer MODBUS TCP/IP”. Sterowanie wyjściem wymaga włączenia przy nim zdalnego dostępu „aplikacja mobilna RopamNeo/ModBus TCP/IP”. Czuwania nie ma w Modbus – uzbrajanie przez wyjście przypisane w centrali do wejścia logicznego „załącz/wyłącz czuwanie”, stan czuwania przez wyjście bistabilne sterowane statusem systemu. Błąd czujnika temperatury lub wilgotności pokazuje się jako brak wartości. Modbus TCP nie ma hasła ani szyfrowania – trzymaj centralę w zaufanej sieci.",
+    "en": "Per Ropam application note “MODBUS TCP/IP – alarm panel integration protocol” (NeoGSMIP64 from sv 1.4). In NeoGSMIPManager64 tick “Enable MODBUS TCP/IP server”. Output control requires enabling remote access “RopamNeo mobile app/ModBus TCP/IP” for that output. Arming is not in Modbus – arm via an output assigned in the panel to a logical input “arm/disarm”, read the armed state from a bistable output driven by system status. A temperature or humidity sensor error shows as no value. Modbus TCP has no password or encryption – keep the panel on a trusted network."
+  },
+  "source": "Ropam Elektronik, nota aplikacyjna MODBUS TCP/IP, wersja 1.0PC, 31.12.2019",
+  "entities": [
+    {
+      "key": "i1",
+      "kind": "binary",
+      "name": {
+        "pl": "Wejście 1",
+        "en": "Input 1"
+      },
+      "read": {
+        "fc": 2,
+        "reg": 0,
+        "type": "u16"
+      }
+    },
+    {
+      "key": "i2",
+      "kind": "binary",
+      "name": {
+        "pl": "Wejście 2",
+        "en": "Input 2"
+      },
+      "read": {
+        "fc": 2,
+        "reg": 1,
+        "type": "u16"
+      }
+    },
+    {
+      "key": "i3",
+      "kind": "binary",
+      "name": {
+        "pl": "Wejście 3",
+        "en": "Input 3"
+      },
+      "read": {
+        "fc": 2,
+        "reg": 2,
+        "type": "u16"
+      }
+    },
+    {
+      "key": "i4",
+      "kind": "binary",
+      "name": {
+        "pl": "Wejście 4",
+        "en": "Input 4"
+      },
+      "read": {
+        "fc": 2,
+        "reg": 3,
+        "type": "u16"
+      }
+    },
+    {
+      "key": "i5",
+      "kind": "binary",
+      "name": {
+        "pl": "Wejście 5",
+        "en": "Input 5"
+      },
+      "read": {
+        "fc": 2,
+        "reg": 4,
+        "type": "u16"
+      }
+    },
+    {
+      "key": "i6",
+      "kind": "binary",
+      "name": {
+        "pl": "Wejście 6",
+        "en": "Input 6"
+      },
+      "read": {
+        "fc": 2,
+        "reg": 5,
+        "type": "u16"
+      }
+    },
+    {
+      "key": "i7",
+      "kind": "binary",
+      "name": {
+        "pl": "Wejście 7",
+        "en": "Input 7"
+      },
+      "read": {
+        "fc": 2,
+        "reg": 6,
+        "type": "u16"
+      }
+    },
+    {
+      "key": "i8",
+      "kind": "binary",
+      "name": {
+        "pl": "Wejście 8",
+        "en": "Input 8"
+      },
+      "read": {
+        "fc": 2,
+        "reg": 7,
+        "type": "u16"
+      }
+    },
+    {
+      "key": "i9",
+      "kind": "binary",
+      "name": {
+        "pl": "Wejście 9",
+        "en": "Input 9"
+      },
+      "read": {
+        "fc": 2,
+        "reg": 8,
+        "type": "u16"
+      }
+    },
+    {
+      "key": "i10",
+      "kind": "binary",
+      "name": {
+        "pl": "Wejście 10",
+        "en": "Input 10"
+      },
+      "read": {
+        "fc": 2,
+        "reg": 9,
+        "type": "u16"
+      }
+    },
+    {
+      "key": "i11",
+      "kind": "binary",
+      "name": {
+        "pl": "Wejście 11",
+        "en": "Input 11"
+      },
+      "read": {
+        "fc": 2,
+        "reg": 10,
+        "type": "u16"
+      }
+    },
+    {
+      "key": "i12",
+      "kind": "binary",
+      "name": {
+        "pl": "Wejście 12",
+        "en": "Input 12"
+      },
+      "read": {
+        "fc": 2,
+        "reg": 11,
+        "type": "u16"
+      }
+    },
+    {
+      "key": "i13",
+      "kind": "binary",
+      "name": {
+        "pl": "Wejście 13",
+        "en": "Input 13"
+      },
+      "read": {
+        "fc": 2,
+        "reg": 12,
+        "type": "u16"
+      }
+    },
+    {
+      "key": "i14",
+      "kind": "binary",
+      "name": {
+        "pl": "Wejście 14",
+        "en": "Input 14"
+      },
+      "read": {
+        "fc": 2,
+        "reg": 13,
+        "type": "u16"
+      }
+    },
+    {
+      "key": "i15",
+      "kind": "binary",
+      "name": {
+        "pl": "Wejście 15",
+        "en": "Input 15"
+      },
+      "read": {
+        "fc": 2,
+        "reg": 14,
+        "type": "u16"
+      }
+    },
+    {
+      "key": "i16",
+      "kind": "binary",
+      "name": {
+        "pl": "Wejście 16",
+        "en": "Input 16"
+      },
+      "read": {
+        "fc": 2,
+        "reg": 15,
+        "type": "u16"
+      }
+    },
+    {
+      "key": "o1",
+      "kind": "switch",
+      "name": {
+        "pl": "Wyjście 1",
+        "en": "Output 1"
+      },
+      "read": {
+        "fc": 1,
+        "reg": 0,
+        "type": "u16"
+      },
+      "write": {
+        "fc": 5,
+        "reg": 0
+      }
+    },
+    {
+      "key": "o2",
+      "kind": "switch",
+      "name": {
+        "pl": "Wyjście 2",
+        "en": "Output 2"
+      },
+      "read": {
+        "fc": 1,
+        "reg": 1,
+        "type": "u16"
+      },
+      "write": {
+        "fc": 5,
+        "reg": 1
+      }
+    },
+    {
+      "key": "o3",
+      "kind": "switch",
+      "name": {
+        "pl": "Wyjście 3",
+        "en": "Output 3"
+      },
+      "read": {
+        "fc": 1,
+        "reg": 2,
+        "type": "u16"
+      },
+      "write": {
+        "fc": 5,
+        "reg": 2
+      }
+    },
+    {
+      "key": "o4",
+      "kind": "switch",
+      "name": {
+        "pl": "Wyjście 4",
+        "en": "Output 4"
+      },
+      "read": {
+        "fc": 1,
+        "reg": 3,
+        "type": "u16"
+      },
+      "write": {
+        "fc": 5,
+        "reg": 3
+      }
+    },
+    {
+      "key": "o5",
+      "kind": "switch",
+      "name": {
+        "pl": "Wyjście 5",
+        "en": "Output 5"
+      },
+      "read": {
+        "fc": 1,
+        "reg": 4,
+        "type": "u16"
+      },
+      "write": {
+        "fc": 5,
+        "reg": 4
+      }
+    },
+    {
+      "key": "o6",
+      "kind": "switch",
+      "name": {
+        "pl": "Wyjście 6",
+        "en": "Output 6"
+      },
+      "read": {
+        "fc": 1,
+        "reg": 5,
+        "type": "u16"
+      },
+      "write": {
+        "fc": 5,
+        "reg": 5
+      }
+    },
+    {
+      "key": "o7",
+      "kind": "switch",
+      "name": {
+        "pl": "Wyjście 7",
+        "en": "Output 7"
+      },
+      "read": {
+        "fc": 1,
+        "reg": 6,
+        "type": "u16"
+      },
+      "write": {
+        "fc": 5,
+        "reg": 6
+      }
+    },
+    {
+      "key": "o8",
+      "kind": "switch",
+      "name": {
+        "pl": "Wyjście 8",
+        "en": "Output 8"
+      },
+      "read": {
+        "fc": 1,
+        "reg": 7,
+        "type": "u16"
+      },
+      "write": {
+        "fc": 5,
+        "reg": 7
+      }
+    },
+    {
+      "key": "t1",
+      "kind": "sensor",
+      "name": {
+        "pl": "Temperatura T1",
+        "en": "Temperature T1"
+      },
+      "read": {
+        "fc": 4,
+        "reg": 0,
+        "type": "s16"
+      },
+      "scale": 0.1,
+      "dec": 1,
+      "unit": "°C",
+      "dc": "temperature",
+      "sc": "measurement",
+      "invalid": -9999
+    },
+    {
+      "key": "t2",
+      "kind": "sensor",
+      "name": {
+        "pl": "Temperatura T2",
+        "en": "Temperature T2"
+      },
+      "read": {
+        "fc": 4,
+        "reg": 1,
+        "type": "s16"
+      },
+      "scale": 0.1,
+      "dec": 1,
+      "unit": "°C",
+      "dc": "temperature",
+      "sc": "measurement",
+      "invalid": -9999
+    },
+    {
+      "key": "t3",
+      "kind": "sensor",
+      "name": {
+        "pl": "Temperatura T3",
+        "en": "Temperature T3"
+      },
+      "read": {
+        "fc": 4,
+        "reg": 2,
+        "type": "s16"
+      },
+      "scale": 0.1,
+      "dec": 1,
+      "unit": "°C",
+      "dc": "temperature",
+      "sc": "measurement",
+      "invalid": -9999
+    },
+    {
+      "key": "t4",
+      "kind": "sensor",
+      "name": {
+        "pl": "Temperatura T4",
+        "en": "Temperature T4"
+      },
+      "read": {
+        "fc": 4,
+        "reg": 3,
+        "type": "s16"
+      },
+      "scale": 0.1,
+      "dec": 1,
+      "unit": "°C",
+      "dc": "temperature",
+      "sc": "measurement",
+      "invalid": -9999
+    },
+    {
+      "key": "h1",
+      "kind": "sensor",
+      "name": {
+        "pl": "Wilgotność H1",
+        "en": "Humidity H1"
+      },
+      "read": {
+        "fc": 4,
+        "reg": 8,
+        "type": "u16"
+      },
+      "dec": 0,
+      "unit": "%",
+      "dc": "humidity",
+      "sc": "measurement",
+      "invalid": 255
+    },
+    {
+      "key": "h2",
+      "kind": "sensor",
+      "name": {
+        "pl": "Wilgotność H2",
+        "en": "Humidity H2"
+      },
+      "read": {
+        "fc": 4,
+        "reg": 9,
+        "type": "u16"
+      },
+      "dec": 0,
+      "unit": "%",
+      "dc": "humidity",
+      "sc": "measurement",
+      "invalid": 255
+    },
+    {
+      "key": "gsm",
+      "kind": "sensor",
+      "name": {
+        "pl": "Poziom sygnału GSM (0–5)",
+        "en": "GSM signal level (0–5)"
+      },
+      "read": {
+        "fc": 4,
+        "reg": 19,
+        "type": "u16"
+      },
+      "dec": 0,
+      "cat": "diagnostic"
+    },
+    {
+      "key": "mains",
+      "kind": "binary",
+      "name": {
+        "pl": "Zasilanie podstawowe",
+        "en": "Mains power"
+      },
+      "read": {
+        "fc": 4,
+        "reg": 20,
+        "type": "u16"
+      },
+      "on": {
+        "eq": 1
+      },
+      "dc": "power"
+    },
+    {
+      "key": "voltage",
+      "kind": "sensor",
+      "name": {
+        "pl": "Napięcie zasilania centrali",
+        "en": "Panel supply voltage"
+      },
+      "read": {
+        "fc": 4,
+        "reg": 21,
+        "type": "u16"
+      },
+      "scale": 0.001,
+      "dec": 2,
+      "unit": "V",
+      "dc": "voltage",
+      "sc": "measurement",
+      "cat": "diagnostic"
+    },
+    {
+      "key": "fault",
+      "kind": "binary",
+      "name": {
+        "pl": "Awaria centrali",
+        "en": "Panel trouble"
+      },
+      "read": {
+        "fc": 4,
+        "reg": 27,
+        "type": "u16"
+      },
+      "on": {
+        "ne": 0
+      },
+      "dc": "problem"
+    },
+    {
+      "key": "fault_code",
+      "kind": "sensor",
+      "name": {
+        "pl": "Kod awarii",
+        "en": "Trouble code"
+      },
+      "read": {
+        "fc": 4,
+        "reg": 27,
+        "type": "u16"
+      },
+      "dec": 0,
+      "cat": "diagnostic"
+    }
+  ]
+}
