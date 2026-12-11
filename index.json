@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "templates": [
+    {
+      "id": "hotcold-hcem-08",
+      "version": "1.0",
+      "manufacturer": "HOTCOLD",
+      "model": "HCEM-08",
+      "description": { "en": "CO2, VOC, temperature, humidity", "pl": "CO2, VOC, temperatura, wilgotność" },
+      "protocol": "modbus-rtu",
+      "path": "hotcold/hcem-08.bramka.json"
+    }
+  ]
+}

@@ -13,6 +13,17 @@ board or DIN controller running ESPHome that has the right port (RS485 or CAN).
 | HOTCOLD HCEM-08 – CO2, VOC, temperature, humidity | [`hotcold/hcem-08.yaml`](hotcold/) | `hcem-08-v1.0` |
 | Zehnder ComfoAir Q – ventilation unit over CAN (ComfoNet) | [`zehnder/comfoair-q.yaml`](zehnder/) | testing (`main`) |
 
+## Gateway templates
+
+JSON templates for the RS485 / CAN gateway live next to the ESPHome packages
+(`*.bramka.json`) and are listed in [`index.json`](index.json).
+The gateway's web panel downloads the list from this repository.
+Format: [`TEMPLATES.md`](TEMPLATES.md).
+
+| Device | Template | Version |
+|---|---|---|
+| HOTCOLD HCEM-08 | [`hotcold/hcem-08.bramka.json`](hotcold/hcem-08.bramka.json) | 1.0 |
+
 ## How to use
 
 Add to your device config (you already have `uart:` and `modbus:` there):
