@@ -6,9 +6,24 @@
       "version": "1.0",
       "manufacturer": "HOTCOLD",
       "model": "HCEM-08",
-      "description": { "en": "CO2, VOC, temperature, humidity", "pl": "CO2, VOC, temperatura, wilgotność" },
+      "description": {
+        "en": "CO2, VOC, temperature, humidity",
+        "pl": "CO2, VOC, temperatura, wilgotność"
+      },
       "protocol": "modbus-rtu",
       "path": "hotcold/hcem-08.bramka.json"
+    },
+    {
+      "id": "pylontech-can",
+      "version": "1.0",
+      "manufacturer": "Pylontech (protokół CAN)",
+      "model": "Bateria / BMS – protokół Pylontech CAN",
+      "description": {
+        "en": "Battery storage and BMS with the Pylontech CAN protocol: SOC, SOH, voltage, current, temperature, charge limits",
+        "pl": "Magazyny energii i BMS z protokołem Pylontech CAN: SOC, SOH, napięcie, prąd, temperatura, limity ładowania"
+      },
+      "protocol": "can-raw",
+      "path": "battery/pylontech-can.bramka.json"
     }
   ]
 }

@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "id": "pylontech-can",
+  "version": "1.0",
+  "manufacturer": "Pylontech (protokół CAN)",
+  "model": "Bateria / BMS – protokół Pylontech CAN",
+  "description": {
+    "en": "Battery storage and BMS with the Pylontech CAN protocol: SOC, SOH, voltage, current, temperature, charge limits",
+    "pl": "Magazyny energii i BMS z protokołem Pylontech CAN: SOC, SOH, napięcie, prąd, temperatura, limity ładowania"
+  },
+  "protocol": "can-raw",
+  "can": { "kbps": 500 },
+  "defaults": { "poll_s": 10 },
+  "notes": {
+    "en": "Listen only: the gateway reads the frames the battery sends to the inverter (500 kbit/s, standard frames, every 1 s) and sends nothing. Connect CAN-H/CAN-L in parallel to the battery–inverter link; do not add a terminator if the bus already has two. Many BMS (e.g. in 'Pylon' mode) use the same protocol.",
+    "pl": "Tylko nasłuch: bramka czyta ramki, które bateria wysyła do falownika (500 kbit/s, ramki standardowe, co 1 s) i niczego nie nadaje. CAN-H/CAN-L podłącz równolegle do połączenia bateria–falownik; nie dokładaj terminatora, jeśli magistrala ma już dwa. Ten sam protokół ma wiele BMS (np. w trybie 'Pylon')."
+  },
+  "entities": [
+    { "key": "soc", "kind": "sensor", "name": { "en": "State of charge", "pl": "Stan naładowania" },
+      "read": { "id": "0x355", "byte": 0, "type": "u16le" }, "unit": "%", "dc": "battery", "sc": "measurement", "dec": 0 },
+    { "key": "soh", "kind": "sensor", "name": { "en": "State of health", "pl": "Kondycja baterii" },
+      "read": { "id": "0x355", "byte": 2, "type": "u16le" }, "unit": "%", "sc": "measurement", "dec": 0 },
+    { "key": "voltage", "kind": "sensor", "name": { "en": "Voltage", "pl": "Napięcie" },
+      "read": { "id": "0x356", "byte": 0, "type": "s16le" }, "scale": 0.01, "unit": "V", "dc": "voltage", "sc": "measurement", "dec": 2 },
+    { "key": "current", "kind": "sensor", "name": { "en": "Current", "pl": "Prąd" },
+      "read": { "id": "0x356", "byte": 2, "type": "s16le" }, "scale": 0.1, "unit": "A", "dc": "current", "sc": "measurement", "dec": 1 },
+    { "key": "temperature", "kind": "sensor", "name": { "en": "Temperature", "pl": "Temperatura" },
+      "read": { "id": "0x356", "byte": 4, "type": "s16le" }, "scale": 0.1, "unit": "°C", "dc": "temperature", "sc": "measurement", "dec": 1 },
+    { "key": "charge_voltage", "kind": "sensor", "name": { "en": "Charge voltage limit", "pl": "Napięcie ładowania (limit)" },
+      "read": { "id": "0x351", "byte": 0, "type": "u16le" }, "scale": 0.1, "unit": "V", "dc": "voltage", "dec": 1, "cat": "diagnostic" },
+    { "key": "charge_current_limit", "kind": "sensor", "name": { "en": "Charge current limit", "pl": "Prąd ładowania (limit)" },
+      "read": { "id": "0x351", "byte": 2, "type": "s16le" }, "scale": 0.1, "unit": "A", "dc": "current", "dec": 1, "cat": "diagnostic" },
+    { "key": "discharge_current_limit", "kind": "sensor", "name": { "en": "Discharge current limit", "pl": "Prąd rozładowania (limit)" },
+      "read": { "id": "0x351", "byte": 4, "type": "s16le" }, "scale": 0.1, "unit": "A", "dc": "current", "dec": 1, "cat": "diagnostic" },
+    { "key": "discharge_voltage", "kind": "sensor", "name": { "en": "Discharge voltage limit", "pl": "Napięcie rozładowania (limit)" },
+      "read": { "id": "0x351", "byte": 6, "type": "u16le" }, "scale": 0.1, "unit": "V", "dc": "voltage", "dec": 1, "cat": "diagnostic" },
+    { "key": "charge_enable", "kind": "binary", "name": { "en": "Charging allowed", "pl": "Ładowanie dozwolone" },
+      "read": { "id": "0x35C", "byte": 0, "type": "u8", "bit": 7 } },
+    { "key": "discharge_enable", "kind": "binary", "name": { "en": "Discharging allowed", "pl": "Rozładowanie dozwolone" },
+      "read": { "id": "0x35C", "byte": 0, "type": "u8", "bit": 6 } },
+    { "key": "force_charge", "kind": "binary", "name": { "en": "Force charge request", "pl": "Żądanie wymuszonego ładowania" },
+      "read": { "id": "0x35C", "byte": 0, "type": "u8", "bit": 5 }, "cat": "diagnostic" }
+  ]
+}

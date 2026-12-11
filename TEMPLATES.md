@@ -27,9 +27,11 @@ After that it works without internet.
 | `version` | template version; raise it on every change |
 | `manufacturer`, `model` | shown in the panel |
 | `description`, `notes` | text or `{ "en": "...", "pl": "..." }` |
-| `protocol` | `modbus-rtu` |
+| `protocol` | `modbus-rtu` (RS485) or `can-raw` (CAN-OPEN bus) |
 | `serial` | factory line settings, e.g. `{ "baud": 9600, "parity": "E", "stop": 1 }` (a hint – the bus settings are global) |
-| `defaults` | `{ "address": 1, "poll_s": 30 }` proposed in the panel |
+| `defaults` | `{ "address": 1, "poll_s": 30 }` proposed in the panel; for `can-raw` `poll_s` = seconds without frames before the device is shown as not responding |
+| `can` | `can-raw` only: `{ "kbps": 500 }` – bus speed the device uses (a hint, the panel warns on mismatch) |
+| `poll` | `can-raw` only, optional: request frames sent periodically, e.g. `[{ "id": "0x601", "data": "40 00 10 00", "every_s": 10 }]` |
 | `entities` | list of values, max 40 |
 
 ### Entity
@@ -55,3 +57,16 @@ After that it works without internet.
 
 Registers next to each other are read in one request (up to 60 registers, gaps up to 8).
 Keep the template in sync with the ESPHome package in the same folder.
+
+## Protocol `can-raw` (CAN-OPEN bus)
+
+Values are decoded from frames the device sends; the gateway sends only `poll` frames and `write` frames.
+
+| Field | Meaning |
+|---|---|
+| `read` | `{ "id": "0x355", "ext": false, "byte": 0, "type": "u16le" }` – `id` number or `"0x…"`, `ext` true for 29-bit ids, `byte` = first byte (0–7), `type`: `u8`, `s8`, `u16le`, `u16be`, `s16le`, `s16be`, `u32le`, `u32be`, `s32le`, `s32be`, `f32le`, `f32be`; add `"bit": 0–31` to read one bit (binary) |
+| `write` (switch) | `{ "id": "0x400", "on": "01 00", "off": "00 00" }` – frame data as hex |
+| `write` (button) | `{ "id": "0x400", "data": "02" }` |
+| `write` (number, select) | `{ "id": "0x400", "prefix": "10", "byte": 1, "type": "u16le" }` – value (with `scale`/`offset` back) written at `byte` after the `prefix` bytes |
+
+`scale`, `offset`, `dec`, `on`, `unit`, `dc`, `sc`, `cat`, `hidden`, `options` work as for Modbus.
