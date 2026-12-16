@@ -1,0 +1,139 @@
+# =====================================================================
+#  NT18B07 – 7-channel NTC temperature module (RS485, Modbus RTU)
+#
+#  Sensors: NTC 10k B3950. Supply 12 V (check your board).
+#  Factory: address 1, 9600 8N1.
+#  Registers 0–6 (FC03) = channels 1–7, signed, ×0.1 °C.
+#  Register 254 = Modbus address (read / write).
+#  If the module does not answer FC03, change register_type to "read".
+#
+#  Vars:
+#    modbus_id        id of your modbus: component            (required)
+#    address          Modbus address                          (default 1)
+#    id_prefix        unique prefix                           (default ntc7)
+#    name_prefix      entity name prefix                      (default "NTC")
+#    update_interval  polling interval                        (default 15s)
+#    name_1 … name_7  channel names (default "1" … "7")
+#
+#  Written from scratch. Status: testing.
+# =====================================================================
+
+defaults:
+  address: "1"
+  id_prefix: ntc7
+  name_prefix: NTC
+  update_interval: 15s
+  name_1: "1"
+  name_2: "2"
+  name_3: "3"
+  name_4: "4"
+  name_5: "5"
+  name_6: "6"
+  name_7: "7"
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    setup_priority: -10
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_ch1
+    name: "${name_prefix} ${name_1}"
+    register_type: holding
+    address: 0
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      # open / shorted sensor -> no value
+      - lambda: if (x <= -500 || x >= 2500) return NAN; return x * 0.1f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_ch2
+    name: "${name_prefix} ${name_2}"
+    register_type: holding
+    address: 1
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      # open / shorted sensor -> no value
+      - lambda: if (x <= -500 || x >= 2500) return NAN; return x * 0.1f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_ch3
+    name: "${name_prefix} ${name_3}"
+    register_type: holding
+    address: 2
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      # open / shorted sensor -> no value
+      - lambda: if (x <= -500 || x >= 2500) return NAN; return x * 0.1f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_ch4
+    name: "${name_prefix} ${name_4}"
+    register_type: holding
+    address: 3
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      # open / shorted sensor -> no value
+      - lambda: if (x <= -500 || x >= 2500) return NAN; return x * 0.1f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_ch5
+    name: "${name_prefix} ${name_5}"
+    register_type: holding
+    address: 4
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      # open / shorted sensor -> no value
+      - lambda: if (x <= -500 || x >= 2500) return NAN; return x * 0.1f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_ch6
+    name: "${name_prefix} ${name_6}"
+    register_type: holding
+    address: 5
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      # open / shorted sensor -> no value
+      - lambda: if (x <= -500 || x >= 2500) return NAN; return x * 0.1f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_ch7
+    name: "${name_prefix} ${name_7}"
+    register_type: holding
+    address: 6
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      # open / shorted sensor -> no value
+      - lambda: if (x <= -500 || x >= 2500) return NAN; return x * 0.1f;

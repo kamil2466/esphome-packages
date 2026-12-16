@@ -1,0 +1,69 @@
+# =====================================================================
+#  RS485 soil sensor 3-in-1 – moisture, temperature, EC
+#  (the common Renke-type probe sold by DFRobot, Seeed, ComWinTop, …)
+#  – Modbus RTU package
+#
+#  Factory: address 1, 4800 or 9600 8N1 (see the label), 5–30 V DC.
+#  FC03: 0x0000 moisture ×0.1 %, 0x0001 temperature S16 ×0.1 °C,
+#        0x0002 EC [µS/cm]. Address register 0x07D0.
+#  Some probes swap moisture and temperature (temperature at 0x0000):
+#  then set  moisture_reg: "1"  and  temperature_reg: "0".
+#
+#  Vars: modbus_id (required), address (1), id_prefix (soil),
+#        name_prefix ("Soil"), update_interval (60s),
+#        moisture_reg ("0"), temperature_reg ("1")
+#
+#  Written from scratch. Status: testing.
+# =====================================================================
+
+defaults:
+  address: "1"
+  id_prefix: soil
+  name_prefix: Soil
+  update_interval: 60s
+  moisture_reg: "0"
+  temperature_reg: "1"
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    setup_priority: -10
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_moisture
+    name: "${name_prefix} moisture"
+    register_type: holding
+    address: ${moisture_reg}
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    device_class: moisture
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_temperature
+    name: "${name_prefix} temperature"
+    register_type: holding
+    address: ${temperature_reg}
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_ec
+    name: "${name_prefix} conductivity"
+    register_type: holding
+    address: 0x0002
+    value_type: U_WORD
+    unit_of_measurement: "µS/cm"
+    state_class: measurement
+    accuracy_decimals: 0
+    icon: mdi:flash-outline
