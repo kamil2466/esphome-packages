@@ -1,0 +1,82 @@
+# =====================================================================
+#  Growatt solar inverters – RS485 Modbus RTU
+#  ESPHome package – uses the built-in ESPHome `growatt_solar` component,
+#  hardware independent (needs only an existing `modbus:`)
+#
+#  Required vars:
+#    modbus_id         id of the `modbus:` component in your device config
+#    address           Modbus address of the inverter (factory: 1)
+#    id_prefix         unique prefix for ids (letters, digits, _)
+#    name_prefix       prefix for entity names, e.g. "Growatt"
+#    update_interval   polling interval, e.g. 30s
+#    protocol_version  RTU  – older inverters
+#                      RTU2 – newer MIC, MIN, MAX series
+#
+#  Serial line: 9600 b/s, 8 data bits, parity NONE, 1 stop bit.
+#  Status: testing – not yet verified on a real inverter.
+# =====================================================================
+
+sensor:
+  - platform: growatt_solar
+    id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    protocol_version: ${protocol_version}
+    update_interval: ${update_interval}
+    inverter_status:
+      name: "${name_prefix} Status code"
+      entity_category: diagnostic
+    active_power:
+      name: "${name_prefix} Power"
+    pv_active_power:
+      name: "${name_prefix} PV power"
+    frequency:
+      name: "${name_prefix} Grid frequency"
+    energy_production_day:
+      name: "${name_prefix} Energy today"
+    total_energy_production:
+      name: "${name_prefix} Energy total"
+    inverter_module_temp:
+      name: "${name_prefix} Temperature"
+      entity_category: diagnostic
+    phase_a:
+      voltage:
+        name: "${name_prefix} Voltage L1"
+      current:
+        name: "${name_prefix} Current L1"
+      active_power:
+        name: "${name_prefix} Power L1"
+    phase_b:
+      voltage:
+        name: "${name_prefix} Voltage L2"
+        disabled_by_default: true
+      current:
+        name: "${name_prefix} Current L2"
+        disabled_by_default: true
+      active_power:
+        name: "${name_prefix} Power L2"
+        disabled_by_default: true
+    phase_c:
+      voltage:
+        name: "${name_prefix} Voltage L3"
+        disabled_by_default: true
+      current:
+        name: "${name_prefix} Current L3"
+        disabled_by_default: true
+      active_power:
+        name: "${name_prefix} Power L3"
+        disabled_by_default: true
+    pv1:
+      voltage:
+        name: "${name_prefix} PV1 voltage"
+      current:
+        name: "${name_prefix} PV1 current"
+      active_power:
+        name: "${name_prefix} PV1 power"
+    pv2:
+      voltage:
+        name: "${name_prefix} PV2 voltage"
+      current:
+        name: "${name_prefix} PV2 current"
+      active_power:
+        name: "${name_prefix} PV2 power"

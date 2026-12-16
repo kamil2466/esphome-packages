@@ -21,6 +21,7 @@ board or DIN controller running ESPHome that has the right port (RS485 or CAN).
 | Komfovent Domekt (C6 / C6M) – heat recovery ventilation unit | [`komfovent/c6.yaml`](komfovent/) | testing (`main`) |
 | ALNOR HRU (HRQ-Modbus) – heat recovery ventilation unit | [`alnor/hru.yaml`](alnor/) | testing (`main`) |
 | SOFAR KTLX-G3 / KTLM-G3 – solar inverter (G3 protocol) | [`sofar/g3.yaml`](sofar/) | testing (`main`) |
+| Growatt – solar inverter (built-in `growatt_solar`) | [`growatt/inverter.yaml`](growatt/) | testing (`main`) |
 | RS485 liquid level / pressure transmitter | [`level/rs485-level-transmitter.yaml`](level/) | testing (`main`) |
 
 ## Gateway templates
