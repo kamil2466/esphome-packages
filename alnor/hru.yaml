@@ -1,0 +1,247 @@
+# =====================================================================
+#  ALNOR HRU-PremAIR / MinistAIR / SlimAIR / FlatAIR heat recovery units
+#  with the HRQ-Modbus (BRDG-02R13) communication module, RS485 Modbus RTU
+#  ESPHome package – hardware independent (needs only an existing `modbus:`)
+#
+#  Required vars:
+#    modbus_id        id of the `modbus:` component in your device config
+#    address          Modbus address of the device
+#    id_prefix        unique prefix for ids (letters, digits, _)
+#    name_prefix      prefix for entity names
+#    update_interval  polling interval, e.g. 30s
+#
+#  Serial line (factory): 19200 b/s, 8 data bits, parity EVEN, 1 stop bit.
+#  All reads and writes go to the pairing address – factory 207 (use it as `address`).
+#  Only functions 03 (read) and 16 (write multiple) are supported.
+#
+#  First start: the module must be paired with the unit once – power-cycle the
+#  unit and press "Pair module" within 10 minutes (writes 0xC84F0001 to
+#  43000-43001 and 0x0203 to 43004). "Pairing status" should then read 2 / 1.
+#
+#  Register map – ALNOR "Moduł komunikacji Modbus HRQ-Modbus" (ver. 1024).
+#  The document uses 4xxxx numbers; addresses below are 0-based (number - 40001):
+#    41000 -> 999  current ventilation mode (0 off, 1-3 speed, 11-13 timed,
+#                  22 away/minimum, 23 boost, 24 auto)
+#    41001 -> 1000 exhaust fan [0-200 = 0-100 %]   41002 -> 1001 supply fan
+#    41003 -> 1002 error code (0 = none)
+#    41005..41012 -> 1004..1011 indoor/outdoor/exhaust/supply temperature [float °C]
+#    41013 -> 1012 preheater [%]   41014 -> 1013 filter (0 OK, 1 dirty)
+#    41015 -> 1014 defrost         41016 -> 1015 bypass position [%]
+#    41500 -> 1499 requested mode (0 off, 1 min, 2 low, 3 nominal, 4 high, 5 auto, 7 boost)
+#    43900/43901 -> 3899/3900 pairing status
+#  Status: testing – not yet verified on a real unit. Float word order assumed
+#  big-endian (FP32); if temperatures look wrong, change value_type to FP32_R.
+# =====================================================================
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    offline_skip_updates: 2
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_indoor_temperature
+    name: "${name_prefix} Indoor temperature"
+    register_type: holding
+    address: 0x03EC
+    value_type: FP32
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: "if (x < -273) return NAN; return x;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_outdoor_temperature
+    name: "${name_prefix} Outdoor temperature"
+    register_type: holding
+    address: 0x03EE
+    value_type: FP32
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: "if (x < -273) return NAN; return x;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_exhaust_temperature
+    name: "${name_prefix} Exhaust temperature"
+    register_type: holding
+    address: 0x03F0
+    value_type: FP32
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: "if (x < -273) return NAN; return x;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_supply_temperature
+    name: "${name_prefix} Supply temperature"
+    register_type: holding
+    address: 0x03F2
+    value_type: FP32
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: "if (x < -273) return NAN; return x;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_exhaust_fan
+    name: "${name_prefix} Exhaust fan"
+    register_type: holding
+    address: 0x03E8
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+    icon: mdi:fan
+    filters:
+      - multiply: 0.5
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_supply_fan
+    name: "${name_prefix} Supply fan"
+    register_type: holding
+    address: 0x03E9
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+    icon: mdi:fan
+    filters:
+      - multiply: 0.5
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_error_code
+    name: "${name_prefix} Error code"
+    register_type: holding
+    address: 0x03EA
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_preheater
+    name: "${name_prefix} Preheater"
+    register_type: holding
+    address: 0x03F4
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_bypass_position
+    name: "${name_prefix} Bypass position"
+    register_type: holding
+    address: 0x03F7
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+    icon: mdi:valve
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_mode_code
+    name: "${name_prefix} Current mode code"
+    register_type: holding
+    address: 0x03E7
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pairing_a
+    name: "${name_prefix} Pairing status A"
+    register_type: holding
+    address: 0x0F3B
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pairing_b
+    name: "${name_prefix} Pairing status B"
+    register_type: holding
+    address: 0x0F3C
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    disabled_by_default: true
+
+binary_sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_filter_dirty
+    name: "${name_prefix} Filter dirty"
+    register_type: holding
+    address: 1013
+    bitmask: 0x1
+    device_class: problem
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_defrost
+    name: "${name_prefix} Defrost active"
+    register_type: holding
+    address: 1014
+    bitmask: 0x1
+    entity_category: diagnostic
+
+select:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_mode
+    name: "${name_prefix} Mode"
+    address: 1499
+    value_type: U_WORD
+    use_write_multiple: true
+    optionsmap:
+      "Off": 0
+      "Minimum": 1
+      "Low": 2
+      "Nominal": 3
+      "High": 4
+      "Auto": 5
+      "Boost": 7
+
+button:
+  - platform: template
+    id: ${id_prefix}_pair
+    name: "${name_prefix} Pair module"
+    entity_category: config
+    disabled_by_default: true
+    on_press:
+      - lambda: |-
+          std::vector<uint16_t> key = {0xC84F, 0x0001};
+          id(${id_prefix})->queue_command(
+              esphome::modbus_controller::ModbusCommandItem::create_write_multiple_command(
+                  id(${id_prefix}), 2999, key.size(), key));
+      - delay: 1s
+      - lambda: |-
+          std::vector<uint16_t> cfg = {0x0203};
+          id(${id_prefix})->queue_command(
+              esphome::modbus_controller::ModbusCommandItem::create_write_multiple_command(
+                  id(${id_prefix}), 3003, cfg.size(), cfg));

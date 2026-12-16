@@ -1,0 +1,308 @@
+# =====================================================================
+#  Komfovent Domekt with C6 / C6M controller – heat recovery ventilation,
+#  RS485 Modbus RTU (the C6 also has Modbus TCP on its LAN port)
+#  ESPHome package – hardware independent (needs only an existing `modbus:`)
+#
+#  Required vars:
+#    modbus_id        id of the `modbus:` component in your device config
+#    address          Modbus address of the device
+#    id_prefix        unique prefix for ids (letters, digits, _)
+#    name_prefix      prefix for entity names
+#    update_interval  polling interval, e.g. 30s
+#
+#  Serial line (factory): 19200 b/s, 8 data bits, parity EVEN, 1 stop bit.
+#  The Modbus ID is set in the C6 web interface.
+#
+#  Register map – Komfovent "Description of C6 controller Modbus", holding
+#  registers (function 0x03, writes 0x06/0x10). The document numbers registers
+#  from 1; the addresses below are 0-based (document number - 1):
+#    0  on/off                 2  ECO mode           4  current mode
+#       (read: 0 standby, 1 away, 2 normal, 3 intensive, 4 boost, 5 kitchen,
+#        6 fireplace, 7 override, 8 holidays, 9 air quality, 10 off;
+#        write: 1-4 only)
+#    901/902/903 supply/extract/outdoor temperature [0.1 °C] (30000 = not used)
+#    905/907 supply/extract air flow [U32, m³/h or l/s]
+#    909/910 supply/extract fan intensity [0.1 %]
+#    916 filter clogging [%]     920 power consumption [W]
+#    921 heater power [W]        922 heat recovery power [W]
+#    923 heat exchanger efficiency [%]
+#    930 AHU energy total [U32, Wh]   936 heater energy total [U32, Wh]
+#    942 recovered energy total [U32, Wh]
+#    599 active alarm count
+#  Status: testing – not yet verified on a real unit.
+# =====================================================================
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    offline_skip_updates: 2
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_supply_temperature
+    name: "${name_prefix} Supply temperature"
+    register_type: holding
+    address: 0x0385
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: "if (x == 30000) return NAN; return x;"
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_extract_temperature
+    name: "${name_prefix} Extract temperature"
+    register_type: holding
+    address: 0x0386
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: "if (x == 30000) return NAN; return x;"
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_outdoor_temperature
+    name: "${name_prefix} Outdoor temperature"
+    register_type: holding
+    address: 0x0387
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: "if (x == 30000) return NAN; return x;"
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_supply_flow
+    name: "${name_prefix} Supply air flow"
+    register_type: holding
+    address: 0x0389
+    value_type: U_DWORD
+    unit_of_measurement: "m³/h"
+    device_class: volume_flow_rate
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_extract_flow
+    name: "${name_prefix} Extract air flow"
+    register_type: holding
+    address: 0x038B
+    value_type: U_DWORD
+    unit_of_measurement: "m³/h"
+    device_class: volume_flow_rate
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_supply_fan
+    name: "${name_prefix} Supply fan"
+    register_type: holding
+    address: 0x038D
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+    icon: mdi:fan
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_extract_fan
+    name: "${name_prefix} Extract fan"
+    register_type: holding
+    address: 0x038E
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+    icon: mdi:fan
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_filter_clogging
+    name: "${name_prefix} Filter clogging"
+    register_type: holding
+    address: 0x0394
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+    icon: mdi:air-filter
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_power
+    name: "${name_prefix} Power"
+    register_type: holding
+    address: 0x0398
+    value_type: U_WORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_heater_power
+    name: "${name_prefix} Heater power"
+    register_type: holding
+    address: 0x0399
+    value_type: U_WORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_recovery_power
+    name: "${name_prefix} Heat recovery power"
+    register_type: holding
+    address: 0x039A
+    value_type: U_WORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_efficiency
+    name: "${name_prefix} Heat exchanger efficiency"
+    register_type: holding
+    address: 0x039B
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+    icon: mdi:percent
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_energy
+    name: "${name_prefix} Energy"
+    register_type: holding
+    address: 0x03A2
+    value_type: U_DWORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.001
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_heater_energy
+    name: "${name_prefix} Heater energy"
+    register_type: holding
+    address: 0x03A8
+    value_type: U_DWORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.001
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_recovered_energy
+    name: "${name_prefix} Recovered energy"
+    register_type: holding
+    address: 0x03AE
+    value_type: U_DWORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.001
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_active_alarms
+    name: "${name_prefix} Active alarms"
+    register_type: holding
+    address: 0x0257
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_mode_raw
+    internal: true
+    register_type: holding
+    address: 4
+    value_type: U_WORD
+    on_value:
+      - text_sensor.template.publish:
+          id: ${id_prefix}_current_mode
+          state: !lambda |-
+            static const char *const names[] = {"Standby", "Away", "Normal", "Intensive", "Boost",
+                                                "Kitchen", "Fireplace", "Override", "Holidays",
+                                                "Air quality", "Off"};
+            int v = (int) x;
+            if (v < 0 || v > 10) return std::string("Unknown");
+            return std::string(names[v]);
+
+text_sensor:
+  - platform: template
+    id: ${id_prefix}_current_mode
+    name: "${name_prefix} Current mode"
+    icon: mdi:fan-auto
+
+switch:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_power_switch
+    name: "${name_prefix} On"
+    register_type: holding
+    address: 0
+    bitmask: 0x1
+    icon: mdi:power
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_eco
+    name: "${name_prefix} ECO"
+    register_type: holding
+    address: 2
+    bitmask: 0x1
+    icon: mdi:leaf
+
+select:
+  # Only Away / Normal / Intensive / Boost can be written. Other modes
+  # (kitchen, fireplace…) are shown in "Current mode".
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_mode
+    name: "${name_prefix} Mode"
+    address: 4
+    value_type: U_WORD
+    optionsmap:
+      "Away": 1
+      "Normal": 2
+      "Intensive": 3
+      "Boost": 4
