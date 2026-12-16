@@ -1,0 +1,196 @@
+# =====================================================================
+#  Galletti FM fan coil (Open Modbus protocol) – Modbus RTU package
+#  9600 8N1, address set by DIP switch. The unit needs ~80 ms between
+#  an answer and the next command (command_throttle below).
+#
+#  Vars:
+#    modbus_id        id of your modbus: component            (required)
+#    address          Modbus address (DIP switch)             (default 1)
+#    id_prefix        unique prefix                           (default fancoil)
+#    name_prefix      entity name prefix                      (default "Fan coil")
+#    update_interval  polling interval                        (default 10s)
+#
+#  Register map: Galletti "Open Modbus protocol" address list (base 0):
+#    coils 1000xx -> coil xx, discrete 2000xx -> discrete input xx,
+#    holding 3000xx -> holding xx, input 4000xx -> input register xx.
+#  Status: testing.
+# =====================================================================
+
+defaults:
+  address: "1"
+  id_prefix: fancoil
+  name_prefix: Fan coil
+  update_interval: 10s
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    command_throttle: 100ms
+    setup_priority: -10
+
+switch:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_power
+    name: "${name_prefix} Power"
+    register_type: coil
+    address: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_sleep
+    name: "${name_prefix} Sleep mode"
+    register_type: coil
+    address: 1
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_swing
+    name: "${name_prefix} Louver swing"
+    register_type: coil
+    address: 2
+
+select:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_mode
+    name: "${name_prefix} Mode"
+    address: 0
+    value_type: U_WORD
+    optionsmap:
+      "Cool": 0x01
+      "Dry": 0x02
+      "Fan": 0x04
+      "Heat": 0x08
+      "Auto": 0x10
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_fan
+    name: "${name_prefix} Fan speed"
+    address: 1
+    value_type: U_WORD
+    optionsmap:
+      "High": 0x01
+      "Medium": 0x02
+      "Low": 0x04
+      "Auto": 0x07
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_louver
+    name: "${name_prefix} Louver position"
+    address: 2
+    value_type: U_WORD
+    entity_category: config
+    optionsmap:
+      "Stop": 0x00
+      "1": 0x01
+      "2": 0x02
+      "3": 0x03
+      "4": 0x04
+      "Auto": 0x0F
+
+number:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_setpoint
+    name: "${name_prefix} Setpoint"
+    register_type: holding
+    address: 3
+    value_type: U_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    min_value: 16
+    max_value: 30
+    step: 0.5
+    mode: box
+    multiply: 10
+
+button:
+  - platform: template
+    id: ${id_prefix}_reset_error
+    name: "${name_prefix} Reset error"
+    entity_category: config
+    on_press:
+      - lambda: |-
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(id(${id_prefix}), 5, 0x33);
+          id(${id_prefix})->queue_command(cmd);
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_room
+    name: "${name_prefix} Room temperature"
+    register_type: read
+    address: 2
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [multiply: 0.1]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_ti1
+    name: "${name_prefix} Water temperature Ti1"
+    register_type: read
+    address: 3
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [multiply: 0.1]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_ti2
+    name: "${name_prefix} Water temperature Ti2"
+    register_type: read
+    address: 4
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters: [multiply: 0.1]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_error
+    name: "${name_prefix} Error code"
+    register_type: read
+    address: 5
+    value_type: U_WORD
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_pad
+    name: "${name_prefix} Wall pad temperature"
+    register_type: read
+    address: 9
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters: [multiply: 0.1]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_rpm1
+    name: "${name_prefix} Fan motor speed"
+    register_type: read
+    address: 12
+    value_type: U_WORD
+    unit_of_measurement: rpm
+    state_class: measurement
+    entity_category: diagnostic
+
+binary_sensor:
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_valve1", name: "${name_prefix} Valve 1", register_type: discrete_input, address: 0, device_class: opening }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_valve2", name: "${name_prefix} Valve 2", register_type: discrete_input, address: 1, device_class: opening, entity_category: diagnostic }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_cond_pump", name: "${name_prefix} Condensate pump", register_type: discrete_input, address: 4, device_class: running }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_heater", name: "${name_prefix} Electric heater", register_type: discrete_input, address: 5, device_class: running }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_float", name: "${name_prefix} Float switch", register_type: discrete_input, address: 8, device_class: problem }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_err_sensor", name: "${name_prefix} Sensor error", register_type: read, address: 5, bitmask: 0x0007, device_class: problem }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_err_coil", name: "${name_prefix} Coil protection", register_type: read, address: 5, bitmask: 0x0030, device_class: problem }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_err_motor", name: "${name_prefix} Motor error", register_type: read, address: 5, bitmask: 0x0300, device_class: problem }

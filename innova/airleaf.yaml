@@ -1,0 +1,145 @@
+# =====================================================================
+#  Innova AirLeaf (SL / SLI) fan coil – Modbus RTU package
+#  Board terminal "+ A B −". Fit the RTU jumper (unit OFF): without it
+#  the board speaks Modbus ASCII 7E1. With it: RTU 9600 8N1, address 1.
+#  Polarity: Innova uses B = D+, so fancoil B -> transceiver A and
+#  fancoil A -> transceiver B.
+#  The board refuses multi-register reads at times, so every register
+#  is read on its own (force_new_range).
+#
+#  Vars: modbus_id (required), address (1), id_prefix (airleaf),
+#        name_prefix ("Fan coil"), update_interval (15s)
+#
+#  Registers: confirmed findings of the open-source
+#  oxfordpelican/innova-fancoil project (MIT). Status: testing.
+# =====================================================================
+
+defaults:
+  address: "1"
+  id_prefix: airleaf
+  name_prefix: Fan coil
+  update_interval: 15s
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    command_throttle: 100ms
+    setup_priority: -10
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_room
+    name: "${name_prefix} Room temperature"
+    register_type: holding
+    address: 0
+    force_new_range: true
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [multiply: 0.1]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_water
+    name: "${name_prefix} Water temperature"
+    register_type: holding
+    address: 1
+    force_new_range: true
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [multiply: 0.1]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_fan_rpm
+    name: "${name_prefix} Fan speed"
+    register_type: holding
+    address: 15
+    force_new_range: true
+    value_type: U_WORD
+    unit_of_measurement: rpm
+    state_class: measurement
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_alarms
+    name: "${name_prefix} Alarm flags"
+    register_type: holding
+    address: 105
+    force_new_range: true
+    value_type: U_WORD
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_raw_201
+    internal: true
+    register_type: holding
+    address: 201
+    force_new_range: true
+    value_type: U_WORD
+    on_value:
+      - lambda: |-
+          uint16_t v = (uint16_t) x;
+          size_t idx = (v & 0x80) ? 0 : (1 + (v & 0x03));   // Off, Auto, Min, Night, Max
+          if (!id(${id_prefix}_fan_mode).has_state() || id(${id_prefix}_fan_mode).active_index() != idx)
+            id(${id_prefix}_fan_mode).publish_state(idx);
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_raw_233
+    internal: true
+    register_type: holding
+    address: 233
+    force_new_range: true
+    value_type: U_WORD
+    on_value:
+      - lambda: |-
+          const char *m = x == 3 ? "Heating" : x == 5 ? "Cooling" : "Other";
+          if (id(${id_prefix}_season).state != m) id(${id_prefix}_season).publish_state(m);
+
+number:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_setpoint
+    name: "${name_prefix} Setpoint"
+    register_type: holding
+    address: 231
+    force_new_range: true
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    min_value: 16
+    max_value: 28
+    step: 0.5
+    mode: box
+    multiply: 10
+
+select:
+  - platform: template
+    id: ${id_prefix}_fan_mode
+    name: "${name_prefix} Fan mode"
+    options: ["Off", "Auto", "Min", "Night", "Max"]
+    set_action:
+      - lambda: |-
+          static const uint16_t vals[] = {0x80, 0, 1, 2, 3};
+          auto idx = id(${id_prefix}_fan_mode).index_of(x.c_str(), x.size());
+          if (!idx.has_value()) return;
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(id(${id_prefix}), 201, vals[*idx]);
+          id(${id_prefix})->queue_command(cmd);
+          id(${id_prefix}_fan_mode).publish_state(*idx);
+
+text_sensor:
+  - platform: template
+    id: ${id_prefix}_season
+    name: "${name_prefix} Operating mode"
+
+binary_sensor:
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_demand", name: "${name_prefix} Heating demand", register_type: holding, address: 104, force_new_range: true, bitmask: 0x0002, device_class: heat }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_water_cold", name: "${name_prefix} Water not suitable", register_type: holding, address: 104, bitmask: 0x0010, device_class: problem }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_valve", name: "${name_prefix} Water valve", register_type: holding, address: 9, force_new_range: true, bitmask: 0x0001, device_class: opening }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_boiler", name: "${name_prefix} Boiler contact", register_type: holding, address: 9, bitmask: 0x0008, device_class: running }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_chiller", name: "${name_prefix} Chiller contact", register_type: holding, address: 9, bitmask: 0x0004, device_class: running }

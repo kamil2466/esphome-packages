@@ -1,0 +1,153 @@
+# =====================================================================
+#  Ideal Clima Ikaro fan coil – Modbus RTU package
+#  9600 8N1. Factory address 15 – change it first (register 28321, needs
+#  the LOW–COM jumper on the thermostat terminal block, see manual).
+#  Writes only with function 0x10 (write multiple registers).
+#  The unit switches itself off when it gets no Modbus traffic for more
+#  than 3 minutes, and wants on/off, mode, fan and the active setpoint
+#  written regularly – the package re-writes them every keepalive.
+#  Only Cooling and Heating can be set over Modbus.
+#
+#  Vars: modbus_id (required), address (15), id_prefix (ikaro),
+#        name_prefix ("Fan coil"), update_interval (15s), keepalive (60s)
+#
+#  Register map: Ideal Clima Ikaro service manual, Modbus section.
+#  Status: testing.
+# =====================================================================
+
+defaults:
+  address: "15"
+  id_prefix: ikaro
+  name_prefix: Fan coil
+  update_interval: 15s
+  keepalive: 60s
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    command_throttle: 350ms
+    setup_priority: -10
+
+switch:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_power
+    name: "${name_prefix} Power"
+    register_type: holding
+    address: 28301
+    use_write_multiple: true
+
+select:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_mode
+    name: "${name_prefix} Mode"
+    address: 28302
+    value_type: S_WORD
+    use_write_multiple: true
+    optionsmap:
+      "Cool": 1
+      "Heat": 4
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_fan
+    name: "${name_prefix} Fan speed"
+    address: 28303
+    value_type: S_WORD
+    use_write_multiple: true
+    optionsmap:
+      "Low": 2
+      "Medium": 3
+      "High": 4
+      "Auto": 6
+
+number:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_sp_cool
+    name: "${name_prefix} Cooling setpoint"
+    register_type: holding
+    address: 28310
+    force_new_range: true
+    value_type: S_WORD
+    use_write_multiple: true
+    unit_of_measurement: "°C"
+    device_class: temperature
+    min_value: 16
+    max_value: 30
+    step: 0.5
+    mode: box
+    multiply: 10
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_sp_heat
+    name: "${name_prefix} Heating setpoint"
+    register_type: holding
+    address: 28311
+    value_type: S_WORD
+    use_write_multiple: true
+    unit_of_measurement: "°C"
+    device_class: temperature
+    min_value: 16
+    max_value: 30
+    step: 0.5
+    mode: box
+    multiply: 10
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_room
+    name: "${name_prefix} Room temperature"
+    register_type: read
+    address: 46801
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [multiply: 0.1]
+
+text_sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_fan_actual
+    name: "${name_prefix} Fan speed actual"
+    register_type: read
+    address: 46803
+    raw_encode: NONE
+    response_size: 2
+    lambda: |-
+      int v = (int16_t) ((data[item->offset] << 8) | data[item->offset + 1]);
+      switch (v) {
+        case 0: return std::string("Stop");
+        case 2: return std::string("Low");
+        case 3: return std::string("Medium");
+        case 4: return std::string("High");
+        case 5: return std::string("Very high");
+        case 6: return std::string("Auto");
+      }
+      return std::to_string(v);
+
+interval:
+  - interval: ${keepalive}
+    then:
+      - lambda: |-
+          auto *pw = id(${id_prefix}_power);
+          auto *md = id(${id_prefix}_mode);
+          auto *fn = id(${id_prefix}_fan);
+          if (!md->has_state() || !fn->has_state()) return;
+          uint16_t mode = md->current_option() == "Heat" ? 4 : 1;
+          auto fo = fn->current_option();
+          uint16_t fan = fo == "Low" ? 2 : fo == "Medium" ? 3 : fo == "High" ? 4 : 6;
+          std::vector<uint16_t> v{(uint16_t) (pw->state ? 1 : 0), mode, fan};
+          id(${id_prefix})->queue_command(esphome::modbus_controller::ModbusCommandItem::create_write_multiple_command(
+              id(${id_prefix}), 28301, 3, v));
+          auto *sp = mode == 4 ? id(${id_prefix}_sp_heat) : id(${id_prefix}_sp_cool);
+          if (!std::isnan(sp->state)) {
+            std::vector<uint16_t> t{(uint16_t) (int16_t) lroundf(sp->state * 10)};
+            id(${id_prefix})->queue_command(esphome::modbus_controller::ModbusCommandItem::create_write_multiple_command(
+                id(${id_prefix}), mode == 4 ? 28311 : 28310, 1, t));
+          }
