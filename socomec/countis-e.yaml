@@ -1,0 +1,293 @@
+# =====================================================================
+#  SOCOMEC COUNTIS E (E2x / E3x / E4x, 3-phase, Modbus RTU) and other
+#  Socomec meters with the common "50xxx" Modbus table – ESPHome package
+#
+#  Serial settings, address: set in the meter's programming menu (check
+#  there – Socomec does not list one default for all models).
+#  All values: holding registers (FC03), 32-bit integers, high word first.
+#  CT meters (E4x): the meter already applies its CT ratio.
+#
+#  Vars:
+#    modbus_id        id of your modbus: component            (required)
+#    address          Modbus address                          (default 5)
+#    id_prefix        unique prefix                           (default countis)
+#    name_prefix      entity name prefix                      (default "Meter")
+#    update_interval  polling interval                        (default 10s)
+#
+#  Register map: Socomec Modbus communication table ("Metrology" block
+#  50514–50560: V in 0.01 V, I in mA, P/Q/S in 10 W/var/VA, PF in 0.001,
+#  F in 0.01 Hz; energy block 50770–50777 in kWh / kvarh).
+#  Older Countis E03 / E04 use a different table. Status: testing.
+# =====================================================================
+
+defaults:
+  address: "5"
+  id_prefix: countis
+  name_prefix: Meter
+  update_interval: 10s
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    command_throttle: 50ms
+    setup_priority: -10
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_u_l1_l2
+    name: "${name_prefix} Voltage L1-L2"
+    register_type: holding
+    address: 50514
+    force_new_range: true
+    value_type: U_DWORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters: [multiply: 0.01]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_u_l2_l3
+    name: "${name_prefix} Voltage L2-L3"
+    register_type: holding
+    address: 50516
+    value_type: U_DWORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters: [multiply: 0.01]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_u_l3_l1
+    name: "${name_prefix} Voltage L3-L1"
+    register_type: holding
+    address: 50518
+    value_type: U_DWORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters: [multiply: 0.01]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_u_l1
+    name: "${name_prefix} Voltage L1"
+    register_type: holding
+    address: 50520
+    value_type: U_DWORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [multiply: 0.01]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_u_l2
+    name: "${name_prefix} Voltage L2"
+    register_type: holding
+    address: 50522
+    value_type: U_DWORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [multiply: 0.01]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_u_l3
+    name: "${name_prefix} Voltage L3"
+    register_type: holding
+    address: 50524
+    value_type: U_DWORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [multiply: 0.01]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_freq
+    name: "${name_prefix} Frequency"
+    register_type: holding
+    address: 50526
+    value_type: U_DWORD
+    unit_of_measurement: "Hz"
+    device_class: frequency
+    state_class: measurement
+    accuracy_decimals: 2
+    filters: [multiply: 0.01]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_i_l1
+    name: "${name_prefix} Current L1"
+    register_type: holding
+    address: 50528
+    value_type: U_DWORD
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_i_l2
+    name: "${name_prefix} Current L2"
+    register_type: holding
+    address: 50530
+    value_type: U_DWORD
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_i_l3
+    name: "${name_prefix} Current L3"
+    register_type: holding
+    address: 50532
+    value_type: U_DWORD
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_i_n
+    name: "${name_prefix} Neutral current"
+    register_type: holding
+    address: 50534
+    value_type: U_DWORD
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_p
+    name: "${name_prefix} Power"
+    register_type: holding
+    address: 50536
+    value_type: S_DWORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    filters: [multiply: 10]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_q
+    name: "${name_prefix} Reactive power"
+    register_type: holding
+    address: 50538
+    value_type: S_DWORD
+    unit_of_measurement: "var"
+    device_class: reactive_power
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    filters: [multiply: 10]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_s
+    name: "${name_prefix} Apparent power"
+    register_type: holding
+    address: 50540
+    value_type: U_DWORD
+    unit_of_measurement: "VA"
+    device_class: apparent_power
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    filters: [multiply: 10]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pf
+    name: "${name_prefix} Power factor"
+    register_type: holding
+    address: 50542
+    value_type: S_DWORD
+    device_class: power_factor
+    state_class: measurement
+    accuracy_decimals: 2
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_p_l1
+    name: "${name_prefix} Power L1"
+    register_type: holding
+    address: 50544
+    value_type: S_DWORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    filters: [multiply: 10]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_p_l2
+    name: "${name_prefix} Power L2"
+    register_type: holding
+    address: 50546
+    value_type: S_DWORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    filters: [multiply: 10]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_p_l3
+    name: "${name_prefix} Power L3"
+    register_type: holding
+    address: 50548
+    value_type: S_DWORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    filters: [multiply: 10]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_e_import
+    name: "${name_prefix} Energy import"
+    register_type: holding
+    address: 50770
+    force_new_range: true
+    value_type: U_DWORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_er_import
+    name: "${name_prefix} Reactive energy import"
+    register_type: holding
+    address: 50772
+    value_type: U_DWORD
+    unit_of_measurement: "kvarh"
+    state_class: total_increasing
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_e_export
+    name: "${name_prefix} Energy export"
+    register_type: holding
+    address: 50776
+    value_type: U_DWORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 0
