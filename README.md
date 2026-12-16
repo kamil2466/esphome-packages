@@ -17,6 +17,7 @@ board or DIN controller running ESPHome that has the right port (RS485 or CAN).
 | Eastron SDM72D-M – 3-phase energy meter | [`eastron/sdm72d-m.yaml`](eastron/) | testing (`main`) |
 | ZAMEL LEM-06 – 1-phase bidirectional energy meter | [`zamel/lem-06.yaml`](zamel/) | testing (`main`) |
 | ZAMEL LEM-60 – 3-phase bidirectional energy meter | [`zamel/lem-60.yaml`](zamel/) | testing (`main`) |
+| CHINT DTSU666 – 3-phase energy meter | [`chint/dtsu666.yaml`](chint/) | testing (`main`) |
 | ORNO OR-WE-517 – 3-phase energy meter | [`orno/or-we-517.yaml`](orno/) | testing (`main`) |
 | ORNO OR-WE-514 – 1-phase energy meter | [`orno/or-we-514.yaml`](orno/) | testing (`main`) |
 | Thessla Green AirPack4 – heat recovery ventilation unit | [`thesslagreen/airpack4.yaml`](thesslagreen/) | testing (`main`) |

@@ -1,0 +1,324 @@
+# =====================================================================
+#  CHINT DTSU666 – 3-phase 4-wire energy meter, RS485 Modbus RTU package
+#
+#  The meter may ship with the DL/T 645 protocol (9600 8E1). Switch it
+#  to Modbus-RTU in the meter menu; Modbus line: 9600, no parity,
+#  2 stop bits ("n.2"), address on the label / in the menu.
+#  ESPHome uart: baud_rate 9600, parity NONE, stop_bits 2.
+#
+#  Values are secondary-side floats (FP32, holding registers, FC03).
+#  Direct meters (e.g. 100 A): keep ct_ratio 1. CT meters: set ct_ratio
+#  to the meter's IrAt (current transformer ratio). PT ratio assumed 1.
+#
+#  NOT for the Huawei DTSU666-H or other OEM versions with their own map.
+#
+#  Vars:
+#    modbus_id        id of your modbus: component            (required)
+#    address          Modbus address                          (default 1)
+#    id_prefix        unique prefix                           (default dtsu666)
+#    name_prefix      entity name prefix                      (default "Meter")
+#    update_interval  polling interval                        (default 10s)
+#    ct_ratio         current transformer ratio IrAt          (default 1)
+#
+#  Register map: CHINT DTSU666 quick operation manual, Table 3.
+#    U = raw x 0.1 V, I = raw x 0.001 x IrAt A, P/Q = raw x 0.1 x IrAt W/var,
+#    PF = raw x 0.001, F = raw x 0.01 Hz, E = raw x IrAt kWh.
+#  Status: testing.
+# =====================================================================
+
+defaults:
+  address: "1"
+  id_prefix: dtsu666
+  name_prefix: Meter
+  update_interval: 10s
+  ct_ratio: "1"
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    command_throttle: 50ms
+    setup_priority: -10
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_u_l1_l2
+    name: "${name_prefix} Voltage L1-L2"
+    register_type: holding
+    address: 0x2000
+    value_type: FP32
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_u_l2_l3
+    name: "${name_prefix} Voltage L2-L3"
+    register_type: holding
+    address: 0x2002
+    value_type: FP32
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_u_l3_l1
+    name: "${name_prefix} Voltage L3-L1"
+    register_type: holding
+    address: 0x2004
+    value_type: FP32
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_u_l1
+    name: "${name_prefix} Voltage L1"
+    register_type: holding
+    address: 0x2006
+    value_type: FP32
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_u_l2
+    name: "${name_prefix} Voltage L2"
+    register_type: holding
+    address: 0x2008
+    value_type: FP32
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_u_l3
+    name: "${name_prefix} Voltage L3"
+    register_type: holding
+    address: 0x200A
+    value_type: FP32
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_i_l1
+    name: "${name_prefix} Current L1"
+    register_type: holding
+    address: 0x200C
+    value_type: FP32
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+    filters:
+      - lambda: return x * 0.001f * ${ct_ratio};
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_i_l2
+    name: "${name_prefix} Current L2"
+    register_type: holding
+    address: 0x200E
+    value_type: FP32
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+    filters:
+      - lambda: return x * 0.001f * ${ct_ratio};
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_i_l3
+    name: "${name_prefix} Current L3"
+    register_type: holding
+    address: 0x2010
+    value_type: FP32
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+    filters:
+      - lambda: return x * 0.001f * ${ct_ratio};
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_p_total
+    name: "${name_prefix} Power"
+    register_type: holding
+    address: 0x2012
+    value_type: FP32
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    filters:
+      - lambda: return x * 0.1f * ${ct_ratio};
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_p_l1
+    name: "${name_prefix} Power L1"
+    register_type: holding
+    address: 0x2014
+    value_type: FP32
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    filters:
+      - lambda: return x * 0.1f * ${ct_ratio};
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_p_l2
+    name: "${name_prefix} Power L2"
+    register_type: holding
+    address: 0x2016
+    value_type: FP32
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    filters:
+      - lambda: return x * 0.1f * ${ct_ratio};
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_p_l3
+    name: "${name_prefix} Power L3"
+    register_type: holding
+    address: 0x2018
+    value_type: FP32
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    filters:
+      - lambda: return x * 0.1f * ${ct_ratio};
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_q_total
+    name: "${name_prefix} Reactive power"
+    register_type: holding
+    address: 0x201A
+    value_type: FP32
+    unit_of_measurement: "var"
+    device_class: reactive_power
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    filters:
+      - lambda: return x * 0.1f * ${ct_ratio};
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pf_total
+    name: "${name_prefix} Power factor"
+    register_type: holding
+    address: 0x202A
+    force_new_range: true
+    value_type: FP32
+    device_class: power_factor
+    state_class: measurement
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.001
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pf_l1
+    name: "${name_prefix} Power factor L1"
+    register_type: holding
+    address: 0x202C
+    value_type: FP32
+    device_class: power_factor
+    state_class: measurement
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    filters:
+      - multiply: 0.001
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pf_l2
+    name: "${name_prefix} Power factor L2"
+    register_type: holding
+    address: 0x202E
+    value_type: FP32
+    device_class: power_factor
+    state_class: measurement
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    filters:
+      - multiply: 0.001
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pf_l3
+    name: "${name_prefix} Power factor L3"
+    register_type: holding
+    address: 0x2030
+    value_type: FP32
+    device_class: power_factor
+    state_class: measurement
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    filters:
+      - multiply: 0.001
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_freq
+    name: "${name_prefix} Frequency"
+    register_type: holding
+    address: 0x2044
+    force_new_range: true
+    value_type: FP32
+    unit_of_measurement: "Hz"
+    device_class: frequency
+    state_class: measurement
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_e_import
+    name: "${name_prefix} Energy import"
+    register_type: holding
+    address: 0x401E
+    force_new_range: true
+    value_type: FP32
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+    filters:
+      - lambda: return x * ${ct_ratio};
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_e_export
+    name: "${name_prefix} Energy export"
+    register_type: holding
+    address: 0x4028
+    force_new_range: true
+    value_type: FP32
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+    filters:
+      - lambda: return x * ${ct_ratio};
