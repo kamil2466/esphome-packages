@@ -1,0 +1,45 @@
+# Renke RS-GZWS-N01: illuminance + temperature + humidity.
+# Includes illuminance.yaml and adds registers 0x0000 / 0x0001.
+# Vars: as illuminance.yaml. Status: testing.
+
+defaults:
+  address: "3"
+  id_prefix: lux
+  name_prefix: Outdoor
+  update_interval: 10s
+
+packages:
+  lux: !include
+    file: illuminance.yaml
+    vars:
+      modbus_id: ${modbus_id}
+      address: ${address}
+      id_prefix: ${id_prefix}
+      name_prefix: ${name_prefix}
+      update_interval: ${update_interval}
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_temperature
+    name: "${name_prefix} temperature"
+    register_type: holding
+    address: 0x0000
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_humidity
+    name: "${name_prefix} humidity"
+    register_type: holding
+    address: 0x0001
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    device_class: humidity
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [ multiply: 0.1 ]

@@ -1,0 +1,40 @@
+# =====================================================================
+#  Renke RS-GZ-N01 illuminance transmitter, 0–65 535 lux (RS485)
+#  – Modbus RTU package (also RS-GZWS-N01: lux + temperature + humidity)
+#
+#  Factory settings: address 1, 4800 8N1. Supply 10–30 V DC.
+#  FC03: 0x0000 temperature (S16 ×0.1, GZWS only), 0x0001 humidity
+#  (×0.1, GZWS only), 0x0006 illuminance U16 [lux].
+#  For the 0–200 000 lux version use illuminance.yaml.
+#
+#  Vars: modbus_id (required), address (3), id_prefix (lux),
+#        name_prefix ("Outdoor"), update_interval (10s)
+#
+#  Written from scratch from the Renke manual. Status: testing.
+# =====================================================================
+
+defaults:
+  address: "3"
+  id_prefix: lux
+  name_prefix: Outdoor
+  update_interval: 10s
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    setup_priority: -10
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_lux
+    name: "${name_prefix} illuminance"
+    register_type: holding
+    address: 0x0006
+    value_type: U_WORD
+    unit_of_measurement: "lx"
+    device_class: illuminance
+    state_class: measurement
+    accuracy_decimals: 0
