@@ -1,0 +1,284 @@
+# =====================================================================
+#  Samsung EHS / HT / HE air-to-water heat pump via the Samsung
+#  Modbus interface MIM-B19N (MIM-B19NT) – Modbus RTU package
+#
+#  Connection: MIM-B19N terminals R1 = A, R2 = B (RS485), the module is
+#  powered from the outdoor unit (CN12, 12 V) and talks to the pump over
+#  F1/F2. 9600 8E1. Address = DIP SW4/SW5 + rotary SW1 (default 1).
+#  On the indoor unit set "Use of central control" (SEG5) = 1, otherwise
+#  values can be read but not written. After power-on the module needs
+#  up to 10 minutes to find the units.
+#
+#  Vars:
+#    modbus_id        id of your modbus: component            (required)
+#    address          Modbus address                          (default 1)
+#    id_prefix        unique prefix                           (default samsung_hp)
+#    name_prefix      entity name prefix                      (default "Heat pump")
+#    update_interval  polling interval                        (default 15s)
+#
+#  Register map: Samsung "Modbus Interface Module MIM-B19N" manual,
+#  standard (fixed) table only – no hidden/added NASA registers.
+#  Written from scratch. Status: testing.
+# =====================================================================
+
+defaults:
+  address: "1"
+  id_prefix: samsung_hp
+  name_prefix: Heat pump
+  update_interval: 15s
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    setup_priority: -10
+
+switch:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_heating
+    name: "${name_prefix} Space heating"
+    icon: mdi:heat-pump
+    register_type: holding
+    address: 52
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_dhw
+    name: "${name_prefix} Hot water"
+    icon: mdi:water-boiler
+    register_type: holding
+    address: 72
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_quiet
+    name: "${name_prefix} Quiet mode"
+    icon: mdi:volume-off
+    register_type: holding
+    address: 78
+
+select:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_mode
+    name: "${name_prefix} Operation mode"
+    icon: mdi:thermostat
+    address: 53
+    value_type: U_WORD
+    optionsmap: { "Auto": 0, "Cool": 1, "Heat": 4 }
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_dhw_mode
+    name: "${name_prefix} Hot water mode"
+    address: 73
+    value_type: U_WORD
+    optionsmap: { "Eco": 0, "Standard": 1, "Power": 2, "Force": 3 }
+
+number:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_flow_target
+    name: "${name_prefix} Water outlet target"
+    register_type: holding
+    address: 68
+    value_type: S_WORD
+    multiply: 10
+    unit_of_measurement: "°C"
+    device_class: temperature
+    min_value: 5
+    max_value: 80
+    step: 0.5
+    mode: box
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_room_target
+    name: "${name_prefix} Room target"
+    register_type: holding
+    address: 58
+    value_type: S_WORD
+    multiply: 10
+    unit_of_measurement: "°C"
+    device_class: temperature
+    min_value: 16
+    max_value: 30
+    step: 0.5
+    mode: box
+    disabled_by_default: true
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_dhw_target
+    name: "${name_prefix} Hot water target"
+    register_type: holding
+    address: 74
+    value_type: S_WORD
+    multiply: 10
+    unit_of_measurement: "°C"
+    device_class: temperature
+    min_value: 30
+    max_value: 75
+    step: 1
+    mode: box
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_gw_error
+    name: "${name_prefix} Gateway error bits"
+    register_type: holding
+    address: 0
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_odu_error
+    name: "${name_prefix} Outdoor unit error"
+    icon: mdi:alert-circle-outline
+    register_type: holding
+    address: 1
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_defrost_raw
+    internal: true
+    register_type: holding
+    address: 2
+    value_type: U_WORD
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_outdoor
+    name: "${name_prefix} Outdoor air"
+    register_type: holding
+    address: 5
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_comm
+    internal: true
+    register_type: holding
+    address: 50
+    value_type: U_WORD
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_unit_type
+    name: "${name_prefix} Unit type code"
+    register_type: holding
+    address: 51
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters:
+      - lambda: return (float) (((uint16_t) x) & 0xFF);
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_room
+    name: "${name_prefix} Room"
+    register_type: holding
+    address: 59
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    disabled_by_default: true
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_discharge
+    name: "${name_prefix} Discharge"
+    register_type: holding
+    address: 60
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    disabled_by_default: true
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_idu_error
+    name: "${name_prefix} Indoor unit error"
+    icon: mdi:alert-circle-outline
+    register_type: holding
+    address: 63
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_in
+    name: "${name_prefix} Water inlet"
+    register_type: holding
+    address: 65
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_out
+    name: "${name_prefix} Water outlet"
+    register_type: holding
+    address: 66
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_dhw
+    name: "${name_prefix} Hot water tank"
+    register_type: holding
+    address: 75
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [ multiply: 0.1 ]
+  - platform: template
+    id: ${id_prefix}_delta_t
+    name: "${name_prefix} Delta T"
+    unit_of_measurement: "K"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: ${update_interval}
+    lambda: |-
+      float a = id(${id_prefix}_t_out).state, b = id(${id_prefix}_t_in).state;
+      if (std::isnan(a) || std::isnan(b)) return NAN;
+      return a - b;
+
+binary_sensor:
+  - platform: template
+    id: ${id_prefix}_defrost
+    name: "${name_prefix} Defrosting"
+    icon: mdi:snowflake-melt
+    lambda: |-
+      float v = id(${id_prefix}_defrost_raw).state;
+      if (std::isnan(v)) return {};
+      int i = (int) v;
+      return i != 0 && i != 0xFF;
+  - platform: template
+    id: ${id_prefix}_comm_error
+    name: "${name_prefix} Communication error"
+    device_class: problem
+    entity_category: diagnostic
+    lambda: |-
+      float v = id(${id_prefix}_comm).state;
+      if (std::isnan(v)) return {};
+      int i = (int) v;
+      return !(i & 0x04) || (i & 0x08);

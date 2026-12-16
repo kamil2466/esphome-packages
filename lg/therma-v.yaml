@@ -32,7 +32,6 @@ modbus_controller:
     modbus_id: ${modbus_id}
     address: ${address}
     update_interval: ${update_interval}
-    command_throttle: 100ms
     setup_priority: -10
 
 # ---------------------------------------------------------------- coils
