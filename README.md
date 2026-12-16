@@ -20,6 +20,7 @@ board or DIN controller running ESPHome that has the right port (RS485 or CAN).
 | Thessla Green AirPack4 – heat recovery ventilation unit | [`thesslagreen/airpack4.yaml`](thesslagreen/) | testing (`main`) |
 | Komfovent Domekt (C6 / C6M) – heat recovery ventilation unit | [`komfovent/c6.yaml`](komfovent/) | testing (`main`) |
 | ALNOR HRU (HRQ-Modbus) – heat recovery ventilation unit | [`alnor/hru.yaml`](alnor/) | testing (`main`) |
+| Wanas (TECH ST-340) – heat recovery ventilation unit | [`wanas/st-340.yaml`](wanas/) | testing (`main`) |
 | SOFAR KTLX-G3 / KTLM-G3 – solar inverter (G3 protocol) | [`sofar/g3.yaml`](sofar/) | testing (`main`) |
 | Growatt – solar inverter (built-in `growatt_solar`) | [`growatt/inverter.yaml`](growatt/) | testing (`main`) |
 | Deye SUN-…K-SG04LP3 – 3-phase hybrid inverter | [`deye/sg04lp3.yaml`](deye/) | testing (`main`) |

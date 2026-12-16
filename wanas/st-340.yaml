@@ -1,0 +1,289 @@
+# =====================================================================
+#  Wanas heat recovery units (Wanas 350/355/550/555, Combo) with the
+#  TECH ST-340 controller – RS485 Modbus RTU
+#  ESPHome package – hardware independent (needs only an existing `modbus:`)
+#
+#  Required vars:
+#    modbus_id        id of the `modbus:` component in your device config
+#    address          Modbus address of the device
+#    id_prefix        unique prefix for ids (letters, digits, _)
+#    name_prefix      prefix for entity names
+#    update_interval  polling interval, e.g. 30s
+#
+#  Serial line (factory): 19200 b/s, 8 data bits, parity EVEN, 1 stop bit, address 1.
+#  Note: the Wanas internet module (eModul) and Modbus may not work together.
+#
+#  Register map – holding registers (function 0x03, writes 0x06), 0-based,
+#  verified by the community on ST-340 firmware 2.1.27:
+#    0/1 supply/exhaust air flow [m³/h] (0 without the XF function)
+#    2/3 supply/exhaust fan gear (0-3)
+#    4 outdoor  5 exhaust (to outside)  6 supply  7 room  29 EXTRA temperature
+#      [0.1 °C, signed; raw 0xF65A = sensor error]
+#    30-35 active: GWC, bypass, humidifier, heater, cooler, holiday
+#    36 days to filter change   37 error code
+#    38/39/40 enable GWC / bypass / humidifier (0/1)
+#    43 holiday [days, 0-30]   44 fireplace function   45 party [min, 0-720]
+#  The live gear is the gear of the active zone in the weekly program – there
+#  is no "set gear now" register. Party mode switches both fans to gear 3.
+#  Status: testing.
+# =====================================================================
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    offline_skip_updates: 2
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_supply_flow
+    name: "${name_prefix} Supply air flow"
+    register_type: holding
+    address: 0x0000
+    value_type: U_WORD
+    unit_of_measurement: "m³/h"
+    device_class: volume_flow_rate
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_exhaust_flow
+    name: "${name_prefix} Exhaust air flow"
+    register_type: holding
+    address: 0x0001
+    value_type: U_WORD
+    unit_of_measurement: "m³/h"
+    device_class: volume_flow_rate
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_supply_gear
+    name: "${name_prefix} Supply gear"
+    register_type: holding
+    address: 0x0002
+    value_type: U_WORD
+    state_class: measurement
+    accuracy_decimals: 0
+    icon: mdi:fan
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_exhaust_gear
+    name: "${name_prefix} Exhaust gear"
+    register_type: holding
+    address: 0x0003
+    value_type: U_WORD
+    state_class: measurement
+    accuracy_decimals: 0
+    icon: mdi:fan
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_outdoor_temperature
+    name: "${name_prefix} Outdoor temperature"
+    register_type: holding
+    address: 0x0004
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: "if (x == -2470) return NAN; return x * 0.1f;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_exhaust_temperature
+    name: "${name_prefix} Exhaust temperature"
+    register_type: holding
+    address: 0x0005
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: "if (x == -2470) return NAN; return x * 0.1f;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_supply_temperature
+    name: "${name_prefix} Supply temperature"
+    register_type: holding
+    address: 0x0006
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: "if (x == -2470) return NAN; return x * 0.1f;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_room_temperature
+    name: "${name_prefix} Room temperature"
+    register_type: holding
+    address: 0x0007
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: "if (x == -2470) return NAN; return x * 0.1f;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_extra_temperature
+    name: "${name_prefix} EXTRA temperature"
+    register_type: holding
+    address: 0x001D
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    disabled_by_default: true
+    filters:
+      - lambda: "if (x == -2470) return NAN; return x * 0.1f;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_filter_days
+    name: "${name_prefix} Days to filter change"
+    register_type: holding
+    address: 0x0024
+    value_type: U_WORD
+    unit_of_measurement: "d"
+    accuracy_decimals: 0
+    icon: mdi:air-filter
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_error_code
+    name: "${name_prefix} Error code"
+    register_type: holding
+    address: 0x0025
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+
+binary_sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_gwc_active
+    name: "${name_prefix} GWC active"
+    register_type: holding
+    address: 30
+    bitmask: 0x1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_bypass_active
+    name: "${name_prefix} Bypass active"
+    register_type: holding
+    address: 31
+    bitmask: 0x1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_humidifier_active
+    name: "${name_prefix} Humidifier active"
+    register_type: holding
+    address: 32
+    bitmask: 0x1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_heater_active
+    name: "${name_prefix} Heater active"
+    register_type: holding
+    address: 33
+    bitmask: 0x1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cooler_active
+    name: "${name_prefix} Cooler active"
+    register_type: holding
+    address: 34
+    bitmask: 0x1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_holiday_active
+    name: "${name_prefix} Holiday active"
+    register_type: holding
+    address: 35
+    bitmask: 0x1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_filter_change
+    name: "${name_prefix} Filter change needed"
+    register_type: holding
+    address: 36
+    device_class: problem
+    lambda: |-
+      uint16_t v = (data[item->offset] << 8) | data[item->offset + 1];
+      return v == 0;
+
+switch:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_gwc
+    name: "${name_prefix} GWC enabled"
+    register_type: holding
+    address: 38
+    bitmask: 0x1
+    entity_category: config
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_bypass
+    name: "${name_prefix} Bypass enabled"
+    register_type: holding
+    address: 39
+    bitmask: 0x1
+    entity_category: config
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_humidifier
+    name: "${name_prefix} Humidifier enabled"
+    register_type: holding
+    address: 40
+    bitmask: 0x1
+    entity_category: config
+    disabled_by_default: true
+
+number:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_party
+    name: "${name_prefix} Party"
+    address: 45
+    value_type: U_WORD
+    min_value: 0
+    max_value: 720
+    step: 15
+    unit_of_measurement: "min"
+    icon: mdi:party-popper
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_holiday
+    name: "${name_prefix} Holiday"
+    address: 43
+    value_type: U_WORD
+    min_value: 0
+    max_value: 30
+    step: 1
+    unit_of_measurement: "d"
+    icon: mdi:airplane
