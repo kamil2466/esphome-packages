@@ -12,6 +12,8 @@ board or DIN controller running ESPHome that has the right port (RS485 or CAN).
 |---|---|---|
 | HOTCOLD HCEM-08 – CO2, VOC, temperature, humidity | [`hotcold/hcem-08.yaml`](hotcold/) | `hcem-08-v1.0` |
 | Zehnder ComfoAir Q – ventilation unit over CAN (ComfoNet) | [`zehnder/comfoair-q.yaml`](zehnder/) | testing (`main`) |
+| Eastron SDM630 – 3-phase energy meter | [`eastron/sdm630.yaml`](eastron/) | testing (`main`) |
+| Eastron SDM120M – 1-phase energy meter | [`eastron/sdm120m.yaml`](eastron/) | testing (`main`) |
 
 ## Gateway templates
 

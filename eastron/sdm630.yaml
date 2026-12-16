@@ -1,0 +1,429 @@
+# =====================================================================
+#  Eastron SDM630 (SDM630-Modbus V2) – 3-phase energy meter, RS485 Modbus RTU
+#  ESPHome package – hardware independent (needs only an existing `modbus:`)
+#
+#  Required vars:
+#    modbus_id        id of the `modbus:` component in your device config
+#    address          Modbus address of the meter (factory: 1)
+#    id_prefix        unique prefix for ids, e.g. sdm630_main (letters, digits, _)
+#    name_prefix      prefix for entity names, e.g. "Main"
+#    update_interval  polling interval, e.g. 10s
+#
+#  Serial line (factory): 9600 b/s, 8 data bits, parity NONE, 1 stop bit, address 1.
+#  All devices on one bus need the same baud rate and parity.
+#
+#  Register map – Eastron SDM630 Modbus protocol, input registers (function 0x04),
+#  IEEE 754 float, 2 registers each, addresses 0-based (PDU):
+#    0x0000/02/04 L1/L2/L3 voltage [V]     0x0006/08/0A L1/L2/L3 current [A]
+#    0x000C/0E/10 L1/L2/L3 power [W]       0x001E/20/22 L1/L2/L3 power factor
+#    0x002A average L-N voltage [V]        0x0030 sum of line currents [A]
+#    0x0034 total power [W]                0x0038 total apparent power [VA]
+#    0x003C total reactive power [var]     0x003E total power factor
+#    0x0046 frequency [Hz]
+#    0x0048 import active [kWh]            0x004A export active [kWh]
+#    0x004C import reactive [kvarh]        0x004E export reactive [kvarh]
+#    0x00C8/CA/CC L1-L2, L2-L3, L3-L1 voltage [V]
+#    0x00E0 neutral current [A]
+#    0x0156 total active [kWh]             0x0158 total reactive [kvarh]
+#    0x015A/5C/5E L1/L2/L3 import active [kWh]
+#  Max 40 parameters (80 registers) per request – the reads below stay under it.
+#  Status: testing – not yet verified on a real meter.
+# =====================================================================
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    offline_skip_updates: 2
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l1_voltage
+    name: "${name_prefix} L1 voltage"
+    register_type: read
+    address: 0x0000
+    value_type: FP32
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l2_voltage
+    name: "${name_prefix} L2 voltage"
+    register_type: read
+    address: 0x0002
+    value_type: FP32
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l3_voltage
+    name: "${name_prefix} L3 voltage"
+    register_type: read
+    address: 0x0004
+    value_type: FP32
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l1_current
+    name: "${name_prefix} L1 current"
+    register_type: read
+    address: 0x0006
+    value_type: FP32
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l2_current
+    name: "${name_prefix} L2 current"
+    register_type: read
+    address: 0x0008
+    value_type: FP32
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l3_current
+    name: "${name_prefix} L3 current"
+    register_type: read
+    address: 0x000A
+    value_type: FP32
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l1_power
+    name: "${name_prefix} L1 power"
+    register_type: read
+    address: 0x000C
+    value_type: FP32
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l2_power
+    name: "${name_prefix} L2 power"
+    register_type: read
+    address: 0x000E
+    value_type: FP32
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l3_power
+    name: "${name_prefix} L3 power"
+    register_type: read
+    address: 0x0010
+    value_type: FP32
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l1_power_factor
+    name: "${name_prefix} L1 power factor"
+    register_type: read
+    address: 0x001E
+    value_type: FP32
+    device_class: power_factor
+    state_class: measurement
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l2_power_factor
+    name: "${name_prefix} L2 power factor"
+    register_type: read
+    address: 0x0020
+    value_type: FP32
+    device_class: power_factor
+    state_class: measurement
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l3_power_factor
+    name: "${name_prefix} L3 power factor"
+    register_type: read
+    address: 0x0022
+    value_type: FP32
+    device_class: power_factor
+    state_class: measurement
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_average_voltage
+    name: "${name_prefix} Average voltage"
+    register_type: read
+    address: 0x002A
+    value_type: FP32
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_total_current
+    name: "${name_prefix} Total current"
+    register_type: read
+    address: 0x0030
+    value_type: FP32
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_power
+    name: "${name_prefix} Power"
+    register_type: read
+    address: 0x0034
+    value_type: FP32
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_apparent_power
+    name: "${name_prefix} Apparent power"
+    register_type: read
+    address: 0x0038
+    value_type: FP32
+    unit_of_measurement: "VA"
+    device_class: apparent_power
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_reactive_power
+    name: "${name_prefix} Reactive power"
+    register_type: read
+    address: 0x003C
+    value_type: FP32
+    unit_of_measurement: "var"
+    device_class: reactive_power
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_power_factor
+    name: "${name_prefix} Power factor"
+    register_type: read
+    address: 0x003E
+    value_type: FP32
+    device_class: power_factor
+    state_class: measurement
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_frequency
+    name: "${name_prefix} Frequency"
+    register_type: read
+    address: 0x0046
+    value_type: FP32
+    unit_of_measurement: "Hz"
+    device_class: frequency
+    state_class: measurement
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_import_energy
+    name: "${name_prefix} Import energy"
+    register_type: read
+    address: 0x0048
+    value_type: FP32
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_export_energy
+    name: "${name_prefix} Export energy"
+    register_type: read
+    address: 0x004A
+    value_type: FP32
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_import_reactive_energy
+    name: "${name_prefix} Import reactive energy"
+    register_type: read
+    address: 0x004C
+    value_type: FP32
+    unit_of_measurement: "kvarh"
+    device_class: reactive_energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_export_reactive_energy
+    name: "${name_prefix} Export reactive energy"
+    register_type: read
+    address: 0x004E
+    value_type: FP32
+    unit_of_measurement: "kvarh"
+    device_class: reactive_energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l1_l2_voltage
+    name: "${name_prefix} L1-L2 voltage"
+    register_type: read
+    address: 0x00C8
+    value_type: FP32
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l2_l3_voltage
+    name: "${name_prefix} L2-L3 voltage"
+    register_type: read
+    address: 0x00CA
+    value_type: FP32
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l3_l1_voltage
+    name: "${name_prefix} L3-L1 voltage"
+    register_type: read
+    address: 0x00CC
+    value_type: FP32
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_neutral_current
+    name: "${name_prefix} Neutral current"
+    register_type: read
+    address: 0x00E0
+    value_type: FP32
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_total_energy
+    name: "${name_prefix} Total energy"
+    register_type: read
+    address: 0x0156
+    value_type: FP32
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l1_import_energy
+    name: "${name_prefix} L1 import energy"
+    register_type: read
+    address: 0x015A
+    value_type: FP32
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l2_import_energy
+    name: "${name_prefix} L2 import energy"
+    register_type: read
+    address: 0x015C
+    value_type: FP32
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l3_import_energy
+    name: "${name_prefix} L3 import energy"
+    register_type: read
+    address: 0x015E
+    value_type: FP32
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2

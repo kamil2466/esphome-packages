@@ -1,0 +1,65 @@
+# =====================================================================
+#  Example: ESP32-S3 + RS485 module with two Eastron meters on one bus
+#  SDM630 (address 1) and SDM120M (address 2), both set to 9600 b/s, parity NONE
+# =====================================================================
+
+esphome:
+  name: energy-meters
+  friendly_name: Energy meters
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+uart:
+  - id: uart_rs485
+    tx_pin: GPIO17
+    rx_pin: GPIO18
+    baud_rate: 9600
+    data_bits: 8
+    parity: NONE
+    stop_bits: 1
+
+modbus:
+  - id: modbus_rs485
+    uart_id: uart_rs485
+    flow_control_pin: GPIO8   # DE/RE of the RS485 module – remove for auto-direction modules
+
+packages:
+  sdm630_main:
+    url: https://github.com/kamil2466/esphome-packages
+    ref: main
+    files:
+      - path: eastron/sdm630.yaml
+        vars:
+          modbus_id: modbus_rs485
+          address: "1"
+          id_prefix: sdm630_main
+          name_prefix: "Main"
+          update_interval: 10s
+    refresh: 1d
+
+  sdm120_heat_pump:
+    url: https://github.com/kamil2466/esphome-packages
+    ref: main
+    files:
+      - path: eastron/sdm120m.yaml
+        vars:
+          modbus_id: modbus_rs485
+          address: "2"
+          id_prefix: sdm120_heat_pump
+          name_prefix: "Heat pump"
+          update_interval: 10s
+    refresh: 1d
