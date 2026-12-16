@@ -6,6 +6,8 @@ DIN-rail energy meters with RS485, Modbus RTU.
 |---|---|---|---|
 | SDM120M (SDM120-Modbus) | [`sdm120m.yaml`](sdm120m.yaml) | 1 | 2400 b/s, 8 data bits, 1 stop bit, address 1 – parity: check the meter menu |
 | SDM630 (SDM630-Modbus V2) | [`sdm630.yaml`](sdm630.yaml) | 3 | 9600 b/s, 8N1, address 1 |
+| SDM72D-M (V2) | [`sdm72d-m.yaml`](sdm72d-m.yaml) | 3 | 9600 b/s, 8N1, address 1 |
+| SDM230-Modbus | use [`sdm120m.yaml`](sdm120m.yaml) – same register map | 1 | check the meter menu (2400 or 9600 b/s) |
 
 **Status: testing** – register maps come from the Eastron protocol documents,
 not yet verified on real meters. Use `ref: main` until a version tag exists.

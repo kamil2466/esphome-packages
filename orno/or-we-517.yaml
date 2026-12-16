@@ -1,0 +1,344 @@
+# =====================================================================
+#  ORNO OR-WE-517 – 3-phase multi-tariff energy meter (MID), RS485 Modbus RTU
+#  ESPHome package – hardware independent (needs only an existing `modbus:`)
+#
+#  Required vars:
+#    modbus_id        id of the `modbus:` component in your device config
+#    address          Modbus address of the device
+#    id_prefix        unique prefix for ids (letters, digits, _)
+#    name_prefix      prefix for entity names
+#    update_interval  polling interval, e.g. 30s
+#
+#  Serial line (factory): 9600 b/s, 8 data bits, parity EVEN, 1 stop bit, address 1.
+#  Note: parity EVEN – different from Eastron meters (NONE). All devices on one
+#  bus need the same settings.
+#
+#  Register map – ORNO "OR-WE-517 rejestry", holding registers (function 0x03),
+#  IEEE 754 float (2 registers), addresses 0-based:
+#    0x000E/10/12 L1/L2/L3 voltage [V]   0x0014 frequency [Hz]
+#    0x0016/18/1A L1/L2/L3 current [A]
+#    0x001C total active power [kW]      0x001E/20/22 L1/L2/L3 active power [kW]
+#    0x0024 total reactive power [kvar]  0x002C total apparent power [kVA]
+#    0x0034 total power factor           0x0036/38/3A L1/L2/L3 power factor
+#    0x0100 total active energy [kWh]    0x0102/04/06 L1/L2/L3 total active energy
+#    0x0108 forward (import) active energy [kWh]
+#    0x0110 reverse (export) active energy [kWh]
+#    0x0118 total reactive energy [kvarh]
+#  Status: testing – not yet verified on a real meter.
+# =====================================================================
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    offline_skip_updates: 2
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l1_voltage
+    name: "${name_prefix} L1 voltage"
+    register_type: holding
+    address: 0x000E
+    value_type: FP32
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l2_voltage
+    name: "${name_prefix} L2 voltage"
+    register_type: holding
+    address: 0x0010
+    value_type: FP32
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l3_voltage
+    name: "${name_prefix} L3 voltage"
+    register_type: holding
+    address: 0x0012
+    value_type: FP32
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_frequency
+    name: "${name_prefix} Frequency"
+    register_type: holding
+    address: 0x0014
+    value_type: FP32
+    unit_of_measurement: "Hz"
+    device_class: frequency
+    state_class: measurement
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l1_current
+    name: "${name_prefix} L1 current"
+    register_type: holding
+    address: 0x0016
+    value_type: FP32
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l2_current
+    name: "${name_prefix} L2 current"
+    register_type: holding
+    address: 0x0018
+    value_type: FP32
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l3_current
+    name: "${name_prefix} L3 current"
+    register_type: holding
+    address: 0x001A
+    value_type: FP32
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_power
+    name: "${name_prefix} Power"
+    register_type: holding
+    address: 0x001C
+    value_type: FP32
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    filters:
+      - multiply: 1000
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l1_power
+    name: "${name_prefix} L1 power"
+    register_type: holding
+    address: 0x001E
+    value_type: FP32
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    filters:
+      - multiply: 1000
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l2_power
+    name: "${name_prefix} L2 power"
+    register_type: holding
+    address: 0x0020
+    value_type: FP32
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    filters:
+      - multiply: 1000
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l3_power
+    name: "${name_prefix} L3 power"
+    register_type: holding
+    address: 0x0022
+    value_type: FP32
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    filters:
+      - multiply: 1000
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_reactive_power
+    name: "${name_prefix} Reactive power"
+    register_type: holding
+    address: 0x0024
+    value_type: FP32
+    unit_of_measurement: "var"
+    device_class: reactive_power
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters:
+      - multiply: 1000
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_apparent_power
+    name: "${name_prefix} Apparent power"
+    register_type: holding
+    address: 0x002C
+    value_type: FP32
+    unit_of_measurement: "VA"
+    device_class: apparent_power
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters:
+      - multiply: 1000
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_power_factor
+    name: "${name_prefix} Power factor"
+    register_type: holding
+    address: 0x0034
+    value_type: FP32
+    device_class: power_factor
+    state_class: measurement
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l1_power_factor
+    name: "${name_prefix} L1 power factor"
+    register_type: holding
+    address: 0x0036
+    value_type: FP32
+    device_class: power_factor
+    state_class: measurement
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l2_power_factor
+    name: "${name_prefix} L2 power factor"
+    register_type: holding
+    address: 0x0038
+    value_type: FP32
+    device_class: power_factor
+    state_class: measurement
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l3_power_factor
+    name: "${name_prefix} L3 power factor"
+    register_type: holding
+    address: 0x003A
+    value_type: FP32
+    device_class: power_factor
+    state_class: measurement
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_total_energy
+    name: "${name_prefix} Total energy"
+    register_type: holding
+    address: 0x0100
+    value_type: FP32
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l1_energy
+    name: "${name_prefix} L1 energy"
+    register_type: holding
+    address: 0x0102
+    value_type: FP32
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l2_energy
+    name: "${name_prefix} L2 energy"
+    register_type: holding
+    address: 0x0104
+    value_type: FP32
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_l3_energy
+    name: "${name_prefix} L3 energy"
+    register_type: holding
+    address: 0x0106
+    value_type: FP32
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_import_energy
+    name: "${name_prefix} Import energy"
+    register_type: holding
+    address: 0x0108
+    value_type: FP32
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_export_energy
+    name: "${name_prefix} Export energy"
+    register_type: holding
+    address: 0x0110
+    value_type: FP32
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_reactive_energy
+    name: "${name_prefix} Reactive energy"
+    register_type: holding
+    address: 0x0118
+    value_type: FP32
+    unit_of_measurement: "kvarh"
+    device_class: reactive_energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    disabled_by_default: true

@@ -1,0 +1,157 @@
+# =====================================================================
+#  ORNO OR-WE-514 – 1-phase energy meter, RS485 Modbus RTU
+#  ESPHome package – hardware independent (needs only an existing `modbus:`)
+#
+#  Required vars:
+#    modbus_id        id of the `modbus:` component in your device config
+#    address          Modbus address of the device
+#    id_prefix        unique prefix for ids (letters, digits, _)
+#    name_prefix      prefix for entity names
+#    update_interval  polling interval, e.g. 30s
+#
+#  Serial line (factory): 9600 b/s, 8 data bits, parity EVEN, 1 stop bit, address 1.
+#
+#  Register map – holding registers (function 0x03), integers with scale:
+#    0x0130 frequency [0.01 Hz]          0x0131 voltage [0.01 V]
+#    0x0139 current [U32, 0.001 A]       0x0140 active power [U32, 0.001 kW]
+#    0x0148 reactive power [U32, 0.001 kvar]
+#    0x0150 apparent power [U32, 0.001 kVA]
+#    0x0158 power factor [0.001]
+#    0xA000 total active energy [U32, 0.01 kWh]
+#    0xA01E total reactive energy [U32, 0.01 kvarh]
+#  Source: ORNO OR-WE-514 Modbus register list (as published with the meter).
+#  Status: testing – not yet verified on a real meter.
+# =====================================================================
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    offline_skip_updates: 2
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_frequency
+    name: "${name_prefix} Frequency"
+    register_type: holding
+    address: 0x0130
+    value_type: U_WORD
+    unit_of_measurement: "Hz"
+    device_class: frequency
+    state_class: measurement
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_voltage
+    name: "${name_prefix} Voltage"
+    register_type: holding
+    address: 0x0131
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.01
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_current
+    name: "${name_prefix} Current"
+    register_type: holding
+    address: 0x0139
+    value_type: U_DWORD
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.001
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_power
+    name: "${name_prefix} Power"
+    register_type: holding
+    address: 0x0140
+    value_type: S_DWORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_reactive_power
+    name: "${name_prefix} Reactive power"
+    register_type: holding
+    address: 0x0148
+    value_type: S_DWORD
+    unit_of_measurement: "var"
+    device_class: reactive_power
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_apparent_power
+    name: "${name_prefix} Apparent power"
+    register_type: holding
+    address: 0x0150
+    value_type: U_DWORD
+    unit_of_measurement: "VA"
+    device_class: apparent_power
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_power_factor
+    name: "${name_prefix} Power factor"
+    register_type: holding
+    address: 0x0158
+    value_type: U_WORD
+    device_class: power_factor
+    state_class: measurement
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.001
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_total_energy
+    name: "${name_prefix} Total energy"
+    register_type: holding
+    address: 0xA000
+    value_type: U_DWORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_reactive_energy
+    name: "${name_prefix} Reactive energy"
+    register_type: holding
+    address: 0xA01E
+    value_type: U_DWORD
+    unit_of_measurement: "kvarh"
+    device_class: reactive_energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters:
+      - multiply: 0.01
