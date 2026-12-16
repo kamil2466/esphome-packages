@@ -24,6 +24,7 @@ board or DIN controller running ESPHome that has the right port (RS485 or CAN).
 | SOFAR KTLX-G3 / KTLM-G3 – solar inverter (G3 protocol) | [`sofar/g3.yaml`](sofar/) | testing (`main`) |
 | Growatt – solar inverter (built-in `growatt_solar`) | [`growatt/inverter.yaml`](growatt/) | testing (`main`) |
 | Deye SUN-…K-SG04LP3 – 3-phase hybrid inverter | [`deye/sg04lp3.yaml`](deye/) | testing (`main`) |
+| Pylontech LV CAN battery / BMS – listen only | [`pylontech/can-listen.yaml`](pylontech/) | testing (`main`) |
 | RS485 liquid level / pressure transmitter | [`level/rs485-level-transmitter.yaml`](level/) | testing (`main`) |
 
 ## Gateway templates

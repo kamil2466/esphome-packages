@@ -1,0 +1,273 @@
+# =====================================================================
+#  Pylontech LV CAN protocol (battery -> inverter) – LISTEN ONLY
+#  ESPHome package, hardware independent.
+#
+#  Works with Pylontech US/UP/Force-L batteries and every BMS that
+#  "speaks Pylon" (JK, Seplos, Daly, many rack batteries…) on the link
+#  to an inverter (Deye, Sofar, Growatt, Victron, Solis, GoodWe LV…).
+#
+#  The ESP only reads frames the battery already sends (≈ every 1 s).
+#  It never transmits, so it cannot disturb the battery–inverter link.
+#
+#  Required in YOUR device config:
+#    canbus:
+#      - platform: esp32_can
+#        id: can_bms
+#        tx_pin: GPIO40
+#        rx_pin: GPIO41
+#        bit_rate: 500KBPS
+#        mode: LISTENONLY        # important: no ACK, no transmit
+#        can_id: 0
+#
+#  Vars:
+#    canbus_id     id of the canbus: component            (required)
+#    id_prefix     unique prefix for ids                    (default: bms)
+#    name_prefix   prefix for entity names                  (default: Battery)
+#    throttle      how often values are published to HA    (default: 10s)
+#    timeout_s     seconds without frames -> "offline"     (default: 30)
+#
+#  Status: testing – written from the public protocol description
+#  (frames 0x351, 0x355, 0x356, 0x359, 0x35C, 0x35E).
+# =====================================================================
+
+defaults:
+  id_prefix: bms
+  name_prefix: Battery
+  throttle: 10s
+  timeout_s: "30"
+
+globals:
+  - id: ${id_prefix}_last_rx
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+
+canbus:
+  - id: !extend ${canbus_id}
+    on_frame:
+      # --- 0x351: charge/discharge limits ---
+      - can_id: 0x351
+        then:
+          - lambda: |-
+              if (x.size() < 6) return;
+              id(${id_prefix}_last_rx) = millis();
+              auto u16 = [&](int i) { return (uint16_t)(x[i] | (x[i + 1] << 8)); };
+              auto s16 = [&](int i) { return (int16_t)(x[i] | (x[i + 1] << 8)); };
+              id(${id_prefix}_charge_voltage_limit).publish_state(u16(0) * 0.1f);
+              id(${id_prefix}_charge_current_limit).publish_state(s16(2) * 0.1f);
+              id(${id_prefix}_discharge_current_limit).publish_state(s16(4) * 0.1f);
+              if (x.size() >= 8 && u16(6) != 0)
+                id(${id_prefix}_discharge_voltage_limit).publish_state(u16(6) * 0.1f);
+      # --- 0x355: SOC / SOH ---
+      - can_id: 0x355
+        then:
+          - lambda: |-
+              if (x.size() < 4) return;
+              id(${id_prefix}_last_rx) = millis();
+              id(${id_prefix}_soc).publish_state((uint16_t)(x[0] | (x[1] << 8)));
+              id(${id_prefix}_soh).publish_state((uint16_t)(x[2] | (x[3] << 8)));
+      # --- 0x356: voltage / current / temperature ---
+      - can_id: 0x356
+        then:
+          - lambda: |-
+              if (x.size() < 6) return;
+              id(${id_prefix}_last_rx) = millis();
+              float v = (int16_t)(x[0] | (x[1] << 8)) * 0.01f;
+              float a = (int16_t)(x[2] | (x[3] << 8)) * 0.1f;
+              float t = (int16_t)(x[4] | (x[5] << 8)) * 0.1f;
+              id(${id_prefix}_voltage).publish_state(v);
+              id(${id_prefix}_current).publish_state(a);
+              id(${id_prefix}_power).publish_state(v * a);
+              id(${id_prefix}_temperature).publish_state(t);
+      # --- 0x359: protection / warning flags, module count ---
+      - can_id: 0x359
+        then:
+          - lambda: |-
+              if (x.size() < 5) return;
+              id(${id_prefix}_last_rx) = millis();
+              uint8_t p0 = x[0], p1 = x[1], w0 = x[2], w1 = x[3];
+              id(${id_prefix}_protection).publish_state((p0 | p1) != 0);
+              id(${id_prefix}_warning).publish_state((w0 | w1) != 0);
+              id(${id_prefix}_modules).publish_state(x[4]);
+              std::string s;
+              auto add = [&](bool c, const char *t) { if (c) { if (!s.empty()) s += ", "; s += t; } };
+              add(p0 & 0x02, "P: over voltage");
+              add(p0 & 0x04, "P: under voltage");
+              add(p0 & 0x08, "P: over temperature");
+              add(p0 & 0x10, "P: under temperature");
+              add(p0 & 0x80, "P: discharge over current");
+              add(p1 & 0x01, "P: charge over current");
+              add(p1 & 0x08, "P: system error");
+              add(w0 & 0x02, "W: high voltage");
+              add(w0 & 0x04, "W: low voltage");
+              add(w0 & 0x08, "W: high temperature");
+              add(w0 & 0x10, "W: low temperature");
+              add(w0 & 0x80, "W: discharge high current");
+              add(w1 & 0x01, "W: charge high current");
+              add(w1 & 0x08, "W: internal communication");
+              if (s.empty()) s = "OK";
+              if (id(${id_prefix}_alarms).state != s) id(${id_prefix}_alarms).publish_state(s);
+      # --- 0x35C: request flags ---
+      - can_id: 0x35C
+        then:
+          - lambda: |-
+              if (x.size() < 1) return;
+              id(${id_prefix}_last_rx) = millis();
+              id(${id_prefix}_charge_enable).publish_state(x[0] & 0x80);
+              id(${id_prefix}_discharge_enable).publish_state(x[0] & 0x40);
+              id(${id_prefix}_force_charge).publish_state(x[0] & 0x30);
+              id(${id_prefix}_full_charge_request).publish_state(x[0] & 0x08);
+      # --- 0x35E: manufacturer name (ASCII) ---
+      - can_id: 0x35E
+        then:
+          - lambda: |-
+              std::string n;
+              for (auto c : x) if (c >= 0x20 && c < 0x7F) n += (char) c;
+              if (!n.empty() && id(${id_prefix}_manufacturer).state != n)
+                id(${id_prefix}_manufacturer).publish_state(n);
+
+interval:
+  - interval: 5s
+    then:
+      - lambda: |-
+          bool ok = id(${id_prefix}_last_rx) != 0 &&
+                    (millis() - id(${id_prefix}_last_rx)) < (uint32_t) ${timeout_s} * 1000UL;
+          if (id(${id_prefix}_online).state != ok || !id(${id_prefix}_online).has_state())
+            id(${id_prefix}_online).publish_state(ok);
+
+sensor:
+  - platform: template
+    id: ${id_prefix}_soc
+    name: "${name_prefix} State of charge"
+    unit_of_measurement: "%"
+    device_class: battery
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: never
+    filters: [throttle: "${throttle}"]
+  - platform: template
+    id: ${id_prefix}_soh
+    name: "${name_prefix} State of health"
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: never
+    filters: [throttle: "${throttle}"]
+  - platform: template
+    id: ${id_prefix}_voltage
+    name: "${name_prefix} Voltage"
+    unit_of_measurement: V
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 2
+    update_interval: never
+    filters: [throttle_average: "${throttle}"]
+  - platform: template
+    id: ${id_prefix}_current
+    name: "${name_prefix} Current"
+    unit_of_measurement: A
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: never
+    filters: [throttle_average: "${throttle}"]
+  - platform: template
+    id: ${id_prefix}_power
+    name: "${name_prefix} Power"
+    unit_of_measurement: W
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: never
+    filters: [throttle_average: "${throttle}"]
+  - platform: template
+    id: ${id_prefix}_temperature
+    name: "${name_prefix} Temperature"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: never
+    filters: [throttle: "${throttle}"]
+  - platform: template
+    id: ${id_prefix}_charge_voltage_limit
+    name: "${name_prefix} Charge voltage limit"
+    unit_of_measurement: V
+    device_class: voltage
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    update_interval: never
+    filters: [throttle: 60s]
+  - platform: template
+    id: ${id_prefix}_charge_current_limit
+    name: "${name_prefix} Charge current limit"
+    unit_of_measurement: A
+    device_class: current
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    update_interval: never
+    filters: [throttle: 60s]
+  - platform: template
+    id: ${id_prefix}_discharge_current_limit
+    name: "${name_prefix} Discharge current limit"
+    unit_of_measurement: A
+    device_class: current
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    update_interval: never
+    filters: [throttle: 60s]
+  - platform: template
+    id: ${id_prefix}_discharge_voltage_limit
+    name: "${name_prefix} Discharge voltage limit"
+    unit_of_measurement: V
+    device_class: voltage
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    update_interval: never
+    filters: [throttle: 60s]
+  - platform: template
+    id: ${id_prefix}_modules
+    name: "${name_prefix} Modules"
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    update_interval: never
+    filters: [throttle: 60s]
+
+binary_sensor:
+  - platform: template
+    id: ${id_prefix}_online
+    name: "${name_prefix} CAN online"
+    device_class: connectivity
+    entity_category: diagnostic
+  - platform: template
+    id: ${id_prefix}_charge_enable
+    name: "${name_prefix} Charging allowed"
+  - platform: template
+    id: ${id_prefix}_discharge_enable
+    name: "${name_prefix} Discharging allowed"
+  - platform: template
+    id: ${id_prefix}_force_charge
+    name: "${name_prefix} Force charge request"
+    entity_category: diagnostic
+  - platform: template
+    id: ${id_prefix}_full_charge_request
+    name: "${name_prefix} Full charge request"
+    entity_category: diagnostic
+  - platform: template
+    id: ${id_prefix}_protection
+    name: "${name_prefix} Protection active"
+    device_class: problem
+  - platform: template
+    id: ${id_prefix}_warning
+    name: "${name_prefix} Warning active"
+    device_class: problem
+
+text_sensor:
+  - platform: template
+    id: ${id_prefix}_alarms
+    name: "${name_prefix} Alarms"
+    entity_category: diagnostic
+  - platform: template
+    id: ${id_prefix}_manufacturer
+    name: "${name_prefix} Manufacturer"
+    entity_category: diagnostic
