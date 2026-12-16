@@ -1,0 +1,486 @@
+# =====================================================================
+#  Midea M-Thermal air-to-water heat pump (and rebrands: Rotenso,
+#  Airwell, Ferroli, Artel, Kaisai, Pro-Klima, …) – Modbus RTU package
+#
+#  Connection: H1 / H2 (+E) on the back of the wired controller
+#  (display) of the indoor unit / hydro box. 9600 8N1, address 1.
+#  The ESP is the Modbus master, the wired controller answers.
+#
+#  Vars:
+#    modbus_id        id of your modbus: component            (required)
+#    address          Modbus address                          (default 1)
+#    id_prefix        unique prefix                           (default midea_hp)
+#    name_prefix      entity name prefix                      (default "Heat pump")
+#    update_interval  polling interval                        (default 15s)
+#
+#  Register map: Midea M-Thermal Modbus description (holding registers).
+#  Cross-checked with the open-source Mosibi/Midea-heat-pump-ESPHome
+#  project (Apache-2.0). Status: testing.
+# =====================================================================
+
+defaults:
+  address: "1"
+  id_prefix: midea_hp
+  name_prefix: Heat pump
+  update_interval: 15s
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    command_throttle: 100ms
+    setup_priority: -10
+
+globals:
+  - { id: "${id_prefix}_reg0", type: uint16_t, restore_value: false, initial_value: "0" }
+  - { id: "${id_prefix}_reg0_ok", type: bool, restore_value: false, initial_value: "false" }
+  - { id: "${id_prefix}_reg2", type: uint16_t, restore_value: false, initial_value: "0" }
+  - { id: "${id_prefix}_reg2_ok", type: bool, restore_value: false, initial_value: "false" }
+
+script:
+  # read-modify-write of the power register 0 (one bit per circuit)
+  - id: ${id_prefix}_set_power_bit
+    parameters: { bit: int, on: bool }
+    then:
+      - lambda: |-
+          if (!id(${id_prefix}_reg0_ok)) { ESP_LOGW("midea", "register 0 not read yet"); return; }
+          uint16_t v = id(${id_prefix}_reg0);
+          v = on ? (v | bit) : (v & ~bit);
+          if (v == id(${id_prefix}_reg0)) return;
+          id(${id_prefix}_reg0) = v;
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(id(${id_prefix}), 0x0000, v);
+          id(${id_prefix})->queue_command(cmd);
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_raw_reg0
+    internal: true
+    register_type: holding
+    address: 0x0000
+    value_type: U_WORD
+    on_value:
+      - lambda: |-
+          id(${id_prefix}_reg0) = (uint16_t) x;
+          id(${id_prefix}_reg0_ok) = true;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_raw_mode
+    internal: true
+    register_type: holding
+    address: 0x0001
+    value_type: U_WORD
+    on_value:
+      - lambda: |-
+          const char *m = nullptr;
+          switch ((int) x) { case 1: m = "Auto"; break; case 2: m = "Cool"; break; case 3: m = "Heat"; break; }
+          if (m && id(${id_prefix}_mode).current_option() != m) id(${id_prefix}_mode).publish_state(m);
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_raw_reg2
+    internal: true
+    register_type: holding
+    address: 0x0002
+    value_type: U_WORD
+    on_value:
+      - lambda: |-
+          uint16_t v = (uint16_t) x;
+          id(${id_prefix}_reg2) = v;
+          id(${id_prefix}_reg2_ok) = true;
+          id(${id_prefix}_sp_zone1).publish_state(v & 0xFF);
+          id(${id_prefix}_sp_zone2).publish_state(v >> 8);
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_raw_room_sp
+    internal: true
+    register_type: holding
+    address: 0x0003
+    value_type: U_WORD
+    on_value:
+      - lambda: id(${id_prefix}_sp_room).publish_state(x * 0.5f);
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_raw_dhw_sp
+    internal: true
+    register_type: holding
+    address: 0x0004
+    value_type: U_WORD
+    on_value:
+      - lambda: id(${id_prefix}_sp_dhw).publish_state(x);
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_comp_freq
+    name: "${name_prefix} Compressor frequency"
+    register_type: holding
+    address: 0x0064
+    value_type: U_WORD
+    unit_of_measurement: "Hz"
+    device_class: frequency
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_fan_speed
+    name: "${name_prefix} Fan speed"
+    register_type: holding
+    address: 0x0066
+    value_type: U_WORD
+    unit_of_measurement: "rpm"
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_inlet
+    name: "${name_prefix} Water inlet temperature"
+    register_type: holding
+    address: 0x0068
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_outlet
+    name: "${name_prefix} Water outlet temperature"
+    register_type: holding
+    address: 0x0069
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_outdoor
+    name: "${name_prefix} Outdoor temperature"
+    register_type: holding
+    address: 0x006B
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_discharge
+    name: "${name_prefix} Compressor discharge temperature"
+    register_type: holding
+    address: 0x006C
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t1
+    name: "${name_prefix} Total water outlet temperature T1"
+    register_type: holding
+    address: 0x006E
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_room
+    name: "${name_prefix} Room temperature Ta"
+    register_type: holding
+    address: 0x0072
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t5
+    name: "${name_prefix} Hot water tank temperature T5"
+    register_type: holding
+    address: 0x0073
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_p_high
+    name: "${name_prefix} High pressure"
+    register_type: holding
+    address: 0x0074
+    value_type: U_WORD
+    unit_of_measurement: "kPa"
+    device_class: pressure
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_p_low
+    name: "${name_prefix} Low pressure"
+    register_type: holding
+    address: 0x0075
+    value_type: U_WORD
+    unit_of_measurement: "kPa"
+    device_class: pressure
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_current
+    name: "${name_prefix} Outdoor unit current"
+    register_type: holding
+    address: 0x0076
+    value_type: U_WORD
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_voltage
+    name: "${name_prefix} Outdoor unit voltage"
+    register_type: holding
+    address: 0x0077
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_comp_hours
+    name: "${name_prefix} Compressor hours"
+    register_type: holding
+    address: 0x007A
+    value_type: U_WORD
+    unit_of_measurement: "h"
+    device_class: duration
+    state_class: total_increasing
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_fault
+    name: "${name_prefix} Current fault code"
+    register_type: holding
+    address: 0x007C
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_flow
+    name: "${name_prefix} Water flow"
+    register_type: holding
+    address: 0x008A
+    value_type: U_WORD
+    unit_of_measurement: "m³/h"
+    state_class: measurement
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_energy_in
+    name: "${name_prefix} Electrical energy consumed"
+    register_type: holding
+    address: 0x008F
+    value_type: U_DWORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_energy_out
+    name: "${name_prefix} Heat produced"
+    register_type: holding
+    address: 0x0091
+    value_type: U_DWORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 0
+
+binary_sensor:
+  - platform: template
+    id: ${id_prefix}_compressor_running
+    name: "${name_prefix} Compressor running"
+    device_class: running
+    lambda: return id(${id_prefix}_comp_freq).state > 0;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_defrost
+    name: "${name_prefix} Defrosting"
+    register_type: holding
+    address: 0x0080
+    bitmask: 0x0002
+    device_class: running
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_ibh1
+    name: "${name_prefix} Backup heater IBH1"
+    register_type: holding
+    address: 0x0081
+    bitmask: 0x0001
+    device_class: running
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_tbh
+    name: "${name_prefix} Tank heater TBH"
+    register_type: holding
+    address: 0x0081
+    bitmask: 0x0004
+    device_class: running
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pump_i
+    name: "${name_prefix} Internal circulation pump"
+    register_type: holding
+    address: 0x0081
+    bitmask: 0x0008
+    device_class: running
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_alarm
+    name: "${name_prefix} Alarm output"
+    register_type: holding
+    address: 0x0081
+    bitmask: 0x1000
+    device_class: problem
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_run
+    name: "${name_prefix} Run output"
+    register_type: holding
+    address: 0x0081
+    bitmask: 0x2000
+    device_class: running
+    entity_category: diagnostic
+
+switch:
+  - platform: template
+    id: ${id_prefix}_pwr_room
+    name: "${name_prefix} Power room temperature control"
+    lambda: |-
+      if (!id(${id_prefix}_reg0_ok)) return {};
+      return (id(${id_prefix}_reg0) & 0x01) != 0;
+    turn_on_action:
+      - script.execute: { id: "${id_prefix}_set_power_bit", bit: 0x01, on: true }
+    turn_off_action:
+      - script.execute: { id: "${id_prefix}_set_power_bit", bit: 0x01, on: false }
+  - platform: template
+    id: ${id_prefix}_pwr_zone1
+    name: "${name_prefix} Power zone 1"
+    lambda: |-
+      if (!id(${id_prefix}_reg0_ok)) return {};
+      return (id(${id_prefix}_reg0) & 0x02) != 0;
+    turn_on_action:
+      - script.execute: { id: "${id_prefix}_set_power_bit", bit: 0x02, on: true }
+    turn_off_action:
+      - script.execute: { id: "${id_prefix}_set_power_bit", bit: 0x02, on: false }
+  - platform: template
+    id: ${id_prefix}_pwr_zone2
+    name: "${name_prefix} Power zone 2"
+    lambda: |-
+      if (!id(${id_prefix}_reg0_ok)) return {};
+      return (id(${id_prefix}_reg0) & 0x08) != 0;
+    turn_on_action:
+      - script.execute: { id: "${id_prefix}_set_power_bit", bit: 0x08, on: true }
+    turn_off_action:
+      - script.execute: { id: "${id_prefix}_set_power_bit", bit: 0x08, on: false }
+  - platform: template
+    id: ${id_prefix}_pwr_dhw
+    name: "${name_prefix} Power hot water"
+    lambda: |-
+      if (!id(${id_prefix}_reg0_ok)) return {};
+      return (id(${id_prefix}_reg0) & 0x04) != 0;
+    turn_on_action:
+      - script.execute: { id: "${id_prefix}_set_power_bit", bit: 0x04, on: true }
+    turn_off_action:
+      - script.execute: { id: "${id_prefix}_set_power_bit", bit: 0x04, on: false }
+
+select:
+  - platform: template
+    id: ${id_prefix}_mode
+    name: "${name_prefix} Operating mode"
+    options: ["Auto", "Cool", "Heat"]
+    optimistic: false
+    set_action:
+      - lambda: |-
+          uint16_t v = x == "Auto" ? 1 : x == "Cool" ? 2 : 3;
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(id(${id_prefix}), 0x0001, v);
+          id(${id_prefix})->queue_command(cmd);
+          id(${id_prefix}_mode).publish_state((size_t) (v - 1));
+
+number:
+  - platform: template
+    id: ${id_prefix}_sp_zone1
+    name: "${name_prefix} Zone 1 water setpoint"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    min_value: 5
+    max_value: 65
+    step: 1
+    mode: box
+    set_action:
+      - lambda: |-
+          if (!id(${id_prefix}_reg2_ok)) return;
+          uint16_t v = (id(${id_prefix}_reg2) & 0xFF00) | ((uint16_t) x & 0xFF);
+          id(${id_prefix}_reg2) = v;
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(id(${id_prefix}), 0x0002, v);
+          id(${id_prefix})->queue_command(cmd);
+          id(${id_prefix}_sp_zone1).publish_state(x);
+  - platform: template
+    id: ${id_prefix}_sp_zone2
+    name: "${name_prefix} Zone 2 water setpoint"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    min_value: 5
+    max_value: 65
+    step: 1
+    mode: box
+    set_action:
+      - lambda: |-
+          if (!id(${id_prefix}_reg2_ok)) return;
+          uint16_t v = (id(${id_prefix}_reg2) & 0x00FF) | (((uint16_t) x & 0xFF) << 8);
+          id(${id_prefix}_reg2) = v;
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(id(${id_prefix}), 0x0002, v);
+          id(${id_prefix})->queue_command(cmd);
+          id(${id_prefix}_sp_zone2).publish_state(x);
+  - platform: template
+    id: ${id_prefix}_sp_room
+    name: "${name_prefix} Room setpoint"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    min_value: 17
+    max_value: 30
+    step: 0.5
+    mode: box
+    set_action:
+      - lambda: |-
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(id(${id_prefix}), 0x0003, (uint16_t) (x * 2));
+          id(${id_prefix})->queue_command(cmd);
+          id(${id_prefix}_sp_room).publish_state(x);
+  - platform: template
+    id: ${id_prefix}_sp_dhw
+    name: "${name_prefix} Hot water setpoint"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    min_value: 20
+    max_value: 65
+    step: 1
+    mode: box
+    set_action:
+      - lambda: |-
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(id(${id_prefix}), 0x0004, (uint16_t) x);
+          id(${id_prefix})->queue_command(cmd);
+          id(${id_prefix}_sp_dhw).publish_state(x);

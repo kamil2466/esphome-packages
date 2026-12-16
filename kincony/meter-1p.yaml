@@ -1,0 +1,110 @@
+# =====================================================================
+#  KinCony single-phase energy meter – Modbus RTU package
+#  Factory default: address 1, 9600 8E1 (EVEN parity). The parity can be
+#  changed to NONE with the KinCony meter config tool.
+#  All values: IEEE-754 float (2 registers), holding registers, FC 03.
+#
+#  Vars:
+#    modbus_id        id of your modbus: component            (required)
+#    address          Modbus address                          (default 1)
+#    id_prefix        unique prefix                           (default kc_meter)
+#    name_prefix      entity name prefix                      (default "Meter")
+#    update_interval  polling interval                        (default 10s)
+#
+#  Register map: KinCony energy meter RS485 Modbus protocol (KinCony forum).
+#  Status: testing.
+# =====================================================================
+
+defaults:
+  address: "1"
+  id_prefix: kc_meter
+  name_prefix: Meter
+  update_interval: 10s
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    command_throttle: 50ms
+    setup_priority: -10
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_energy
+    name: "${name_prefix} Energy"
+    register_type: holding
+    address: 0
+    value_type: FP32
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_energy_rev
+    name: "${name_prefix} Reverse energy"
+    register_type: holding
+    address: 10
+    value_type: FP32
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_voltage
+    name: "${name_prefix} Voltage"
+    register_type: holding
+    address: 100
+    value_type: FP32
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_current
+    name: "${name_prefix} Current"
+    register_type: holding
+    address: 106
+    value_type: FP32
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_power
+    name: "${name_prefix} Power"
+    register_type: holding
+    address: 118
+    value_type: FP32
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    filters:
+      - multiply: 1000
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pf
+    name: "${name_prefix} Power factor"
+    register_type: holding
+    address: 142
+    value_type: FP32
+    device_class: power_factor
+    state_class: measurement
+    accuracy_decimals: 2
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_freq
+    name: "${name_prefix} Frequency"
+    register_type: holding
+    address: 144
+    value_type: FP32
+    unit_of_measurement: "Hz"
+    device_class: frequency
+    state_class: measurement
+    accuracy_decimals: 2

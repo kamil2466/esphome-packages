@@ -28,6 +28,9 @@ board or DIN controller running ESPHome that has the right port (RS485 or CAN).
 | Viessmann E3 heat pump (Vitocal 250 …) – CAN listen only | [`viessmann/vitocal-e3.yaml`](viessmann/) | testing (`main`) |
 | Viessmann Vitocharge VX3 – CAN listen only | [`viessmann/vitocharge-vx3.yaml`](viessmann/) | testing (`main`) |
 | Viessmann energy meter E380 CA – CAN listen only | [`viessmann/e380ca.yaml`](viessmann/) | testing (`main`) |
+| Midea M-Thermal heat pump (Rotenso, Airwell, Ferroli …) | [`midea/heat-pump.yaml`](midea/) | testing (`main`) |
+| KinCony single-phase energy meter | [`kincony/meter-1p.yaml`](kincony/) | testing (`main`) |
+| KinCony three-phase energy meter (KC868-Meter-7P) | [`kincony/meter-3p.yaml`](kincony/) | testing (`main`) |
 | RS485 liquid level / pressure transmitter | [`level/rs485-level-transmitter.yaml`](level/) | testing (`main`) |
 
 ## Gateway templates
