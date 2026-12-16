@@ -1,0 +1,520 @@
+# =====================================================================
+#  Felicity Solar LiFePO4 rack battery (LPBF / LPBA / FLA series)
+#  RS485 Modbus RTU package – one package per battery pack.
+#
+#  RS485 on the battery's RJ45 communication port: pin 6 = A, pin 5 = B,
+#  pin 4 = COMM-GND (must be connected). 9600 8N1, FC03 only.
+#  Slave address = pack ID set by the DIP switches.
+#  Only ONE master on the bus: do not connect the ESP to an RS485 port
+#  that an inverter already polls. Several packs on one bus: add this
+#  package once per pack (different address / id_prefix).
+#
+#  Vars:
+#    modbus_id        id of your modbus: component            (required)
+#    address          pack ID (DIP)                           (default 1)
+#    id_prefix        unique prefix                           (default felicity)
+#    name_prefix      entity name prefix                      (default "Battery")
+#    update_interval  polling interval                        (default 30s)
+#
+#  Register map: Felicity "BMS Communication Protocol RS485" (vendor PDF,
+#  2021-06-08) with corrections measured by the open-source project
+#  sonniboi/felicity-bms-notes (MIT). Models checked there: LPBF48200-P,
+#  FLA48460TG2-EU. NOT for the FLB48314 / FLB48100 "Voltronic" protocol
+#  (non-standard response header, not readable with modbus_controller).
+#  Status: testing.
+# =====================================================================
+
+defaults:
+  address: "1"
+  id_prefix: felicity
+  name_prefix: Battery
+  update_interval: 30s
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    command_throttle: 300ms
+    setup_priority: -10
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_fault_code
+    name: "${name_prefix} Fault code"
+    register_type: holding
+    address: 0x1303
+    force_new_range: true
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_fault_flags
+    name: "${name_prefix} Fault flags"
+    register_type: holding
+    address: 0x1304
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_alarm_flags
+    name: "${name_prefix} Alarm flags"
+    register_type: holding
+    address: 0x1305
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_voltage
+    name: "${name_prefix} Voltage"
+    register_type: holding
+    address: 0x1306
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 2
+    filters: [multiply: 0.01]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_current
+    name: "${name_prefix} Current"
+    register_type: holding
+    address: 0x1307
+    value_type: S_WORD
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [multiply: -0.1]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_temperature
+    name: "${name_prefix} Temperature"
+    register_type: holding
+    address: 0x130A
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_soc
+    name: "${name_prefix} State of charge"
+    register_type: holding
+    address: 0x130B
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    device_class: battery
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_soh
+    name: "${name_prefix} State of health"
+    register_type: holding
+    address: 0x130C
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cycles
+    name: "${name_prefix} Cycles"
+    register_type: holding
+    address: 0x130D
+    value_type: U_WORD
+    state_class: total_increasing
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_charge_v_limit
+    name: "${name_prefix} Charge voltage limit"
+    register_type: holding
+    address: 0x131C
+    force_new_range: true
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    filters: [multiply: 0.01]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_discharge_v_limit
+    name: "${name_prefix} Discharge voltage limit"
+    register_type: holding
+    address: 0x131D
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    filters: [multiply: 0.01]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_charge_i_limit
+    name: "${name_prefix} Charge current limit"
+    register_type: holding
+    address: 0x131E
+    value_type: U_WORD
+    unit_of_measurement: "A"
+    device_class: current
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters: [multiply: 0.1]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_discharge_i_limit
+    name: "${name_prefix} Discharge current limit"
+    register_type: holding
+    address: 0x131F
+    value_type: U_WORD
+    unit_of_measurement: "A"
+    device_class: current
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters: [multiply: 0.1]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_max
+    name: "${name_prefix} Highest cell voltage"
+    register_type: holding
+    address: 0x1320
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_min
+    name: "${name_prefix} Lowest cell voltage"
+    register_type: holding
+    address: 0x1322
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_t_max
+    name: "${name_prefix} Highest cell temperature"
+    register_type: holding
+    address: 0x1324
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_t_min
+    name: "${name_prefix} Lowest cell temperature"
+    register_type: holding
+    address: 0x1326
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_mos_temp
+    name: "${name_prefix} MOS temperature"
+    register_type: holding
+    address: 0x0238
+    force_new_range: true
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters: [multiply: 0.1]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_01
+    name: "${name_prefix} Cell 1 voltage"
+    register_type: holding
+    address: 0x0220
+    force_new_range: true
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_02
+    name: "${name_prefix} Cell 2 voltage"
+    register_type: holding
+    address: 0x0221
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_03
+    name: "${name_prefix} Cell 3 voltage"
+    register_type: holding
+    address: 0x0222
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_04
+    name: "${name_prefix} Cell 4 voltage"
+    register_type: holding
+    address: 0x0223
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_05
+    name: "${name_prefix} Cell 5 voltage"
+    register_type: holding
+    address: 0x0224
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_06
+    name: "${name_prefix} Cell 6 voltage"
+    register_type: holding
+    address: 0x0225
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_07
+    name: "${name_prefix} Cell 7 voltage"
+    register_type: holding
+    address: 0x0226
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_08
+    name: "${name_prefix} Cell 8 voltage"
+    register_type: holding
+    address: 0x0227
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_09
+    name: "${name_prefix} Cell 9 voltage"
+    register_type: holding
+    address: 0x0228
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_10
+    name: "${name_prefix} Cell 10 voltage"
+    register_type: holding
+    address: 0x0229
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_11
+    name: "${name_prefix} Cell 11 voltage"
+    register_type: holding
+    address: 0x022A
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_12
+    name: "${name_prefix} Cell 12 voltage"
+    register_type: holding
+    address: 0x022B
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_13
+    name: "${name_prefix} Cell 13 voltage"
+    register_type: holding
+    address: 0x022C
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_14
+    name: "${name_prefix} Cell 14 voltage"
+    register_type: holding
+    address: 0x022D
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_15
+    name: "${name_prefix} Cell 15 voltage"
+    register_type: holding
+    address: 0x022E
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cell_16
+    name: "${name_prefix} Cell 16 voltage"
+    register_type: holding
+    address: 0x022F
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters: [multiply: 0.001]
+  - platform: template
+    id: ${id_prefix}_power
+    name: "${name_prefix} Power"
+    unit_of_measurement: W
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: ${update_interval}
+    lambda: |-
+      float v = id(${id_prefix}_voltage).state, a = id(${id_prefix}_current).state;
+      if (std::isnan(v) || std::isnan(a)) return {};
+      return v * a;
+  - platform: template
+    id: ${id_prefix}_cell_delta
+    name: "${name_prefix} Cell voltage spread"
+    unit_of_measurement: mV
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: ${update_interval}
+    lambda: |-
+      float hi = id(${id_prefix}_cell_max).state, lo = id(${id_prefix}_cell_min).state;
+      if (std::isnan(hi) || std::isnan(lo)) return {};
+      return (hi - lo) * 1000.0f;
+
+binary_sensor:
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_chg_en", name: "${name_prefix} Charging allowed", register_type: holding, address: 0x1302, force_new_range: true, bitmask: 0x0001 }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_dsg_en", name: "${name_prefix} Discharging allowed", register_type: holding, address: 0x1302, bitmask: 0x0004 }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_chg_now", name: "${name_prefix} Charge request", register_type: holding, address: 0x1302, bitmask: 0x0002, entity_category: diagnostic }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_fault", name: "${name_prefix} Fault", register_type: holding, address: 0x1304, bitmask: 0xFFFF, device_class: problem }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_alarm", name: "${name_prefix} Warning", register_type: holding, address: 0x1305, bitmask: 0xFFFF, device_class: problem }
+
+text_sensor:
+  - platform: template
+    id: ${id_prefix}_faults
+    name: "${name_prefix} Faults"
+    entity_category: diagnostic
+    update_interval: ${update_interval}
+    lambda: |-
+      float f = id(${id_prefix}_fault_flags).state;
+      if (std::isnan(f)) return {};
+      static const char *const names[] = {
+        "C01 battery overvoltage", "C02 battery undervoltage", "C03 cell overvoltage",
+        "C04 cell undervoltage", "C05 charge overcurrent", "C06 discharge overcurrent",
+        "C07 MOS overtemperature", "C08 MOS undertemperature", "C09 cell overtemperature",
+        "C10 cell undertemperature", "C11 current sampling", "C12 output impedance",
+        "C13 parallel failed", "C14 output loss"};
+      uint16_t v = (uint16_t) f;
+      std::string s;
+      for (int b = 0; b < 14; b++)
+        if (v & (1 << b)) { if (!s.empty()) s += ", "; s += names[b]; }
+      return s.empty() ? std::string("OK") : s;
