@@ -21,6 +21,8 @@ board or DIN controller running ESPHome that has the right port (RS485 or CAN).
 | CHINT DDSU666 – 1-phase energy meter | [`chint/ddsu666.yaml`](chint/) | testing (`main`) |
 | ORNO OR-WE-529 – 3-phase bidirectional energy meter | [`orno/or-we-529.yaml`](orno/) | testing (`main`) |
 | F&F LE-03MQ – 3-phase bidirectional energy meter | [`fif/le-03mq.yaml`](fif/) | testing (`main`) |
+| F&F LE-01MR v2 – 1-phase bidirectional energy meter | [`fif/le-01mr-v2.yaml`](fif/) | testing (`main`) |
+| F&F LE-03M – 3-phase energy meter (energy only) | [`fif/le-03m.yaml`](fif/) | testing (`main`) |
 | SOCOMEC COUNTIS E (E2x/E3x/E4x) – 3-phase energy meter | [`socomec/countis-e.yaml`](socomec/) | testing (`main`) |
 | SOCOMEC COUNTIS E13 / E14 – 1-phase energy meter | [`socomec/countis-e1x.yaml`](socomec/) | testing (`main`) |
 | ORNO OR-WE-517 – 3-phase energy meter | [`orno/or-we-517.yaml`](orno/) | testing (`main`) |

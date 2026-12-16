@@ -1,0 +1,54 @@
+# =====================================================================
+#  F&F LE-03M – 3-phase energy meter (MID), Modbus RTU – ENERGY ONLY
+#
+#  This meter exposes only the total active energy over Modbus (no
+#  voltage / current / power registers).
+#  Fixed line: 9600 b/s, 8N1. Address 1–245 (factory 1), changed only
+#  over Modbus: register 6, FC06.
+#
+#  Vars: modbus_id (required), address (1), id_prefix (le03m),
+#        name_prefix ("Meter"), update_interval (30s)
+#
+#  Register map: F&F LE-03M manual – holding registers 0..2 (FC03),
+#  energy [kWh] = (R0 x 256^2 + R1 x 256 + R2) / 10.
+#  Note: older LE-03M manual (MID 0120/SGS0306). Newer units may differ –
+#  check with the panel's Modbus scanner / manual query first.
+#  Status: testing.
+# =====================================================================
+
+defaults:
+  address: "1"
+  id_prefix: le03m
+  name_prefix: Meter
+  update_interval: 30s
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    setup_priority: -10
+
+sensor:
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_r0", internal: true, register_type: holding, address: 0, value_type: U_WORD }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_r1", internal: true, register_type: holding, address: 1, value_type: U_WORD }
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_r2
+    internal: true
+    register_type: holding
+    address: 2
+    value_type: U_WORD
+    on_value:
+      - lambda: |-
+          float r0 = id(${id_prefix}_r0).state, r1 = id(${id_prefix}_r1).state;
+          if (std::isnan(r0) || std::isnan(r1)) return;
+          id(${id_prefix}_energy).publish_state((r0 * 65536.0f + r1 * 256.0f + x) / 10.0f);
+  - platform: template
+    id: ${id_prefix}_energy
+    name: "${name_prefix} Energy"
+    unit_of_measurement: kWh
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    update_interval: never
