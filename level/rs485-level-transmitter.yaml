@@ -1,0 +1,86 @@
+# =====================================================================
+#  RS485 liquid level / pressure transmitter (common "MODBUS level
+#  transmitter" protocol – submersible level probes and pressure sensors
+#  sold under many brands, e.g. QDY30A-type probes)
+#  ESPHome package – hardware independent (needs only an existing `modbus:`)
+#
+#  Required vars:
+#    modbus_id        id of the `modbus:` component in your device config
+#    address          Modbus address of the probe (factory: 1)
+#    id_prefix        unique prefix for ids, e.g. tank_rain (letters, digits, _)
+#    name_prefix      prefix for entity names, e.g. "Rain tank"
+#    update_interval  polling interval, e.g. 30s
+#    unit             unit the probe is set to, as shown on its label, e.g. "cm"
+#    full_level       level of a full tank in the same unit, e.g. "200" (for %)
+#
+#  Serial line (factory, most probes): 9600 b/s, 8 data bits, parity NONE, 1 stop bit.
+#
+#  Register map – manufacturer protocol, holding registers (function 0x03):
+#    0x0000 slave address   0x0001 baud rate   0x0002 unit code (varies by brand)
+#    0x0003 decimal places (0-3: value / 1, 10, 100, 1000)
+#    0x0004 measured value (signed 16-bit, scaled by 0x0003)
+#    0x0005 range zero point     0x0006 range full scale
+#  Status: testing – check that register 0x0004 changes when the probe is
+#  lifted in and out of water; a few brands use a different map.
+# =====================================================================
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    offline_skip_updates: 2
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_decimals
+    name: "${name_prefix} Decimal places"
+    register_type: holding
+    address: 0x0003
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_level
+    name: "${name_prefix} Level"
+    register_type: holding
+    address: 0x0004
+    value_type: S_WORD
+    unit_of_measurement: "${unit}"
+    state_class: measurement
+    accuracy_decimals: 2
+    icon: mdi:waves-arrow-up
+    filters:
+      - lambda: |-
+          float d = id(${id_prefix}_decimals).state;
+          if (std::isnan(d) || d < 0 || d > 4) d = 0;
+          return x / powf(10.0f, d);
+
+  - platform: template
+    id: ${id_prefix}_fill
+    name: "${name_prefix} Fill"
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+    icon: mdi:car-coolant-level
+    update_interval: ${update_interval}
+    lambda: |-
+      float level = id(${id_prefix}_level).state;
+      float full = ${full_level};
+      if (std::isnan(level) || full <= 0) return NAN;
+      return std::max(0.0f, std::min(100.0f, level / full * 100.0f));
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_range_full
+    name: "${name_prefix} Range full scale"
+    register_type: holding
+    address: 0x0006
+    value_type: S_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    disabled_by_default: true

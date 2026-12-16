@@ -1,0 +1,410 @@
+# =====================================================================
+#  Thessla Green AirPack4 – heat recovery ventilation unit, RS485 Modbus RTU
+#  ESPHome package – hardware independent (needs only an existing `modbus:`)
+#
+#  Required vars:
+#    modbus_id        id of the `modbus:` component in your device config
+#    address          Modbus address of the unit (factory: 10, range 10-19)
+#    id_prefix        unique prefix for ids, e.g. airpack (letters, digits, _)
+#    name_prefix      prefix for entity names, e.g. "AirPack"
+#    update_interval  polling interval, e.g. 30s
+#
+#  Serial line (factory): 9600 b/s, 8 data bits, parity NONE, 1 stop bit.
+#  The unit answers at most 16 registers per request.
+#
+#  Register map – Thessla Green "Protokół Modbus RTU AirPack4" (08.2022, firmware 4.8x):
+#   04 input registers
+#    0x0010 outside air TZ1 [0.1 °C]     0x0011 supply air TN1 [0.1 °C]
+#    0x0012 extract air TP [0.1 °C]      0x0013 before FPX heater TZ2 [0.1 °C]
+#    0x0014 supply after duct heater TN2 0x0015 before GWC TZ3
+#    0x0016 room TO                      (0x8000 = no sensor)
+#    0x010F constant flow active         0x0110/0x0111 supply/exhaust intensity [%]
+#   03 holding registers
+#    0x0100/0x0101 supply/exhaust air flow [m³/h] (65535 = CF inactive)
+#    0x1066 FPX stage (0 off, 1, 2)      0x1070 mode (0 auto, 1 manual, 2 temporary)
+#    0x1071 season (0 summer, 1 winter)  0x1072 manual air flow [%] 10-100
+#    0x1080 special function (0-11)      0x10A0 GWC off (0 on, 1 off)
+#    0x10A7 GWC state (0 off, 1 winter, 2 summer)
+#    0x10E0 bypass off (0 on, 1 off)     0x10EA bypass state (0 off, 1 freeheating, 2 freecooling)
+#    0x1120 code of alarm S that stopped the unit (0 = none)
+#    0x1123 on/off                       0x1182/0x1183 supply/exhaust filter wear [%]
+#    0x2000 any E alarm (warning)        0x2001 any S alarm (error)
+#  Status: testing – not yet verified on a real unit.
+# =====================================================================
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    offline_skip_updates: 2
+
+sensor:
+  # ---------------- Temperatures (input registers) ----------------
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_outside_temperature
+    name: "${name_prefix} Outside temperature"
+    register_type: read
+    address: 0x0010
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: "if (x == -32768) return NAN; return x * 0.1f;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_supply_temperature
+    name: "${name_prefix} Supply temperature"
+    register_type: read
+    address: 0x0011
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: "if (x == -32768) return NAN; return x * 0.1f;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_extract_temperature
+    name: "${name_prefix} Extract temperature"
+    register_type: read
+    address: 0x0012
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: "if (x == -32768) return NAN; return x * 0.1f;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_fpx_temperature
+    name: "${name_prefix} Before FPX temperature"
+    register_type: read
+    address: 0x0013
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - lambda: "if (x == -32768) return NAN; return x * 0.1f;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_duct_supply_temperature
+    name: "${name_prefix} Supply after duct heater temperature"
+    register_type: read
+    address: 0x0014
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters:
+      - lambda: "if (x == -32768) return NAN; return x * 0.1f;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_gwc_temperature
+    name: "${name_prefix} Before GWC temperature"
+    register_type: read
+    address: 0x0015
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    disabled_by_default: true
+    filters:
+      - lambda: "if (x == -32768) return NAN; return x * 0.1f;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_room_temperature
+    name: "${name_prefix} Room temperature"
+    register_type: read
+    address: 0x0016
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    disabled_by_default: true
+    filters:
+      - lambda: "if (x == -32768) return NAN; return x * 0.1f;"
+
+  # ---------------- Air flow ----------------
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_supply_flow
+    name: "${name_prefix} Supply air flow"
+    register_type: holding
+    address: 0x0100
+    value_type: U_WORD
+    unit_of_measurement: "m³/h"
+    device_class: volume_flow_rate
+    state_class: measurement
+    accuracy_decimals: 0
+    filters:
+      - lambda: "if (x == 65535) return NAN; return x;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_exhaust_flow
+    name: "${name_prefix} Exhaust air flow"
+    register_type: holding
+    address: 0x0101
+    value_type: U_WORD
+    unit_of_measurement: "m³/h"
+    device_class: volume_flow_rate
+    state_class: measurement
+    accuracy_decimals: 0
+    filters:
+      - lambda: "if (x == 65535) return NAN; return x;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_supply_percentage
+    name: "${name_prefix} Supply intensity"
+    register_type: read
+    address: 0x0110
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+    icon: mdi:fan
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_exhaust_percentage
+    name: "${name_prefix} Exhaust intensity"
+    register_type: read
+    address: 0x0111
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+    icon: mdi:fan
+
+  # ---------------- Filters and alarms ----------------
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_supply_filter_wear
+    name: "${name_prefix} Supply filter wear"
+    register_type: holding
+    address: 0x1182
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    icon: mdi:air-filter
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_exhaust_filter_wear
+    name: "${name_prefix} Exhaust filter wear"
+    register_type: holding
+    address: 0x1183
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    icon: mdi:air-filter
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_stop_code
+    name: "${name_prefix} Stop alarm code (S)"
+    register_type: holding
+    address: 0x1120
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+
+  # ---------------- Raw states for text sensors below ----------------
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_bypass_state_raw
+    internal: true
+    register_type: holding
+    address: 0x10EA
+    value_type: U_WORD
+    on_value:
+      - text_sensor.template.publish:
+          id: ${id_prefix}_bypass_state
+          state: !lambda |-
+            switch ((int) x) {
+              case 0: return std::string("Off");
+              case 1: return std::string("Free heating");
+              case 2: return std::string("Free cooling");
+              default: return std::string("Unknown");
+            }
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_gwc_state_raw
+    internal: true
+    register_type: holding
+    address: 0x10A7
+    value_type: U_WORD
+    on_value:
+      - text_sensor.template.publish:
+          id: ${id_prefix}_gwc_state
+          state: !lambda |-
+            switch ((int) x) {
+              case 0: return std::string("Off");
+              case 1: return std::string("Winter");
+              case 2: return std::string("Summer");
+              default: return std::string("Unknown");
+            }
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_fpx_stage
+    name: "${name_prefix} Antifreeze (FPX) stage"
+    register_type: holding
+    address: 0x1066
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+
+text_sensor:
+  - platform: template
+    id: ${id_prefix}_bypass_state
+    name: "${name_prefix} Bypass state"
+    icon: mdi:valve
+
+  - platform: template
+    id: ${id_prefix}_gwc_state
+    name: "${name_prefix} GWC state"
+    icon: mdi:earth
+    disabled_by_default: true
+
+binary_sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_warning
+    name: "${name_prefix} Warning (E)"
+    register_type: holding
+    address: 0x2000
+    bitmask: 0x1
+    device_class: problem
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_error
+    name: "${name_prefix} Error (S)"
+    register_type: holding
+    address: 0x2001
+    bitmask: 0x1
+    device_class: problem
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_constant_flow
+    name: "${name_prefix} Constant flow active"
+    register_type: read
+    address: 0x010F
+    bitmask: 0x1
+    entity_category: diagnostic
+
+# ---------------- Control ----------------
+switch:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_power
+    name: "${name_prefix} Power"
+    register_type: holding
+    address: 0x1123
+    bitmask: 0x1
+    icon: mdi:power
+
+select:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_mode
+    name: "${name_prefix} Mode"
+    address: 0x1070
+    value_type: U_WORD
+    optionsmap:
+      "Automatic": 0
+      "Manual": 1
+      "Temporary": 2
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_season
+    name: "${name_prefix} Season"
+    address: 0x1071
+    value_type: U_WORD
+    entity_category: config
+    optionsmap:
+      "Summer": 0
+      "Winter": 1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_special_function
+    name: "${name_prefix} Special function"
+    address: 0x1080
+    value_type: U_WORD
+    optionsmap:
+      "None": 0
+      "Hood": 1
+      "Fireplace": 2
+      "Airing - bathroom bell": 3
+      "Airing - bathroom switch": 4
+      "Airing - humidity": 5
+      "Airing - air quality": 6
+      "Room airing - manual": 7
+      "Room airing - automatic": 8
+      "Room airing - schedule": 9
+      "Open windows": 10
+      "Empty house": 11
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_bypass
+    name: "${name_prefix} Bypass"
+    address: 0x10E0
+    value_type: U_WORD
+    entity_category: config
+    optionsmap:
+      "Enabled": 0
+      "Disabled": 1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_gwc
+    name: "${name_prefix} GWC"
+    address: 0x10A0
+    value_type: U_WORD
+    entity_category: config
+    disabled_by_default: true
+    optionsmap:
+      "Enabled": 0
+      "Disabled": 1
+
+number:
+  # Used only in Manual mode (select Mode = Manual)
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_manual_air_flow
+    name: "${name_prefix} Manual air flow"
+    address: 0x1072
+    value_type: U_WORD
+    min_value: 10
+    max_value: 100
+    step: 1
+    unit_of_measurement: "%"
+    icon: mdi:fan
