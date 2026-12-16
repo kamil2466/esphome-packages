@@ -1,6 +1,11 @@
 # SOCOMEC COUNTIS E energy meters – Modbus RTU
 
-Package: [`countis-e.yaml`](countis-e.yaml) – status **testing (`main`)**
+| Package | Device |
+|---|---|
+| [`countis-e.yaml`](countis-e.yaml) | COUNTIS E2x / E3x / E4x – 3-phase |
+| [`countis-e1x.yaml`](countis-e1x.yaml) | COUNTIS E13 / E14 – 1-phase |
+
+Status: **testing (`main`)**
 
 For 3-phase COUNTIS E2x / E3x / E4x with Modbus (and other Socomec meters
 that use the common "50xxx" Modbus table). Older COUNTIS E03 / E04 use a
@@ -18,5 +23,5 @@ reactive / apparent power, power factor, power per phase, energy import /
 export, reactive energy.
 
 ## PL – skrót
-Liczniki Socomec COUNTIS E (trójfazowe, Modbus). Adres i parametry transmisji
+Liczniki Socomec COUNTIS E: trójfazowe (E2x/E3x/E4x) i jednofazowe (E13/E14). Adres i parametry transmisji
 sprawdź w menu licznika. Starsze E03/E04 mają inną mapę. Status: testowy.
