@@ -41,7 +41,7 @@ sensor:
     name: "${name_prefix} Voltage L1-L2"
     register_type: holding
     address: 50514
-    force_new_range: true
+    reuse_previous_range: false
     value_type: U_DWORD
     unit_of_measurement: "V"
     device_class: voltage
@@ -263,7 +263,7 @@ sensor:
     name: "${name_prefix} Energy import"
     register_type: holding
     address: 50770
-    force_new_range: true
+    reuse_previous_range: false
     value_type: U_DWORD
     unit_of_measurement: "kWh"
     device_class: energy

@@ -135,7 +135,7 @@ sensor:
     name: "${name_prefix} Temperature channel 1"
     register_type: read
     address: 120
-    force_new_range: true
+    reuse_previous_range: false
     value_type: S_WORD
     unit_of_measurement: "°C"
     device_class: temperature

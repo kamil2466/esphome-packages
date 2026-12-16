@@ -40,7 +40,7 @@ sensor:
     name: "${name_prefix} Voltage L1"
     register_type: holding
     address: 0x0400
-    force_new_range: true
+    reuse_previous_range: false
     value_type: S_DWORD
     unit_of_measurement: "V"
     device_class: voltage
@@ -193,7 +193,7 @@ sensor:
     name: "${name_prefix} Power factor"
     register_type: holding
     address: 0x0439
-    force_new_range: true
+    reuse_previous_range: false
     value_type: S_WORD
     device_class: power_factor
     state_class: measurement
@@ -205,7 +205,7 @@ sensor:
     name: "${name_prefix} Energy import"
     register_type: holding
     address: 0x010E
-    force_new_range: true
+    reuse_previous_range: false
     value_type: S_DWORD
     unit_of_measurement: "kWh"
     device_class: energy
@@ -218,7 +218,7 @@ sensor:
     name: "${name_prefix} Energy export"
     register_type: holding
     address: 0x0118
-    force_new_range: true
+    reuse_previous_range: false
     value_type: S_DWORD
     unit_of_measurement: "kWh"
     device_class: energy
@@ -231,7 +231,7 @@ sensor:
     name: "${name_prefix} Reactive energy import"
     register_type: holding
     address: 0x012C
-    force_new_range: true
+    reuse_previous_range: false
     value_type: S_DWORD
     unit_of_measurement: "kvarh"
     state_class: total_increasing
@@ -244,7 +244,7 @@ sensor:
     name: "${name_prefix} Reactive energy export"
     register_type: holding
     address: 0x0136
-    force_new_range: true
+    reuse_previous_range: false
     value_type: S_DWORD
     unit_of_measurement: "kvarh"
     state_class: total_increasing

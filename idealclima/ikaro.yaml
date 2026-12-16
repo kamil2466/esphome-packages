@@ -70,7 +70,7 @@ number:
     name: "${name_prefix} Cooling setpoint"
     register_type: holding
     address: 28310
-    force_new_range: true
+    reuse_previous_range: false
     value_type: S_WORD
     use_write_multiple: true
     unit_of_measurement: "°C"

@@ -89,7 +89,7 @@ sensor:
     name: "${name_prefix} Power factor"
     register_type: holding
     address: 0x200A
-    force_new_range: true
+    reuse_previous_range: false
     value_type: FP32
     device_class: power_factor
     state_class: measurement
@@ -100,7 +100,7 @@ sensor:
     name: "${name_prefix} Frequency"
     register_type: holding
     address: 0x200E
-    force_new_range: true
+    reuse_previous_range: false
     value_type: FP32
     unit_of_measurement: "Hz"
     device_class: frequency
@@ -112,7 +112,7 @@ sensor:
     name: "${name_prefix} Energy import"
     register_type: holding
     address: 0x4000
-    force_new_range: true
+    reuse_previous_range: false
     value_type: FP32
     unit_of_measurement: "kWh"
     device_class: energy
@@ -124,7 +124,7 @@ sensor:
     name: "${name_prefix} Energy export"
     register_type: holding
     address: 0x400A
-    force_new_range: true
+    reuse_previous_range: false
     value_type: FP32
     unit_of_measurement: "kWh"
     device_class: energy

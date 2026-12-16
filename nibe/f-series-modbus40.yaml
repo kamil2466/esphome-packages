@@ -1,0 +1,366 @@
+# =====================================================================
+#  NIBE F-series heat pumps (F1145, F1245, F1345, F1155, F1255, F750,
+#  F370, F470, VVM/SMO with MODBUS 40) via the NIBE MODBUS 40 accessory
+#  – Modbus RTU package
+#
+#  Connection: MODBUS 40 terminals A (+), B (-), GND. 9600 8N1, address 1.
+#  Activate MODBUS 40 in the pump menu 5.2 (5.2.4 on F1345 / VVM500).
+#  MODBUS 40 rules: full register numbers (40004 …), read with FC03,
+#  write ONLY with FC16 (write multiple). Answers can take up to ~2 s –
+#  set `send_wait_time: 2100ms` on your modbus: component.
+#
+#  NOT for the S-series (S1155/S1255/S2125 …) – those have built-in
+#  Modbus TCP with a different register map.
+#
+#  Vars:
+#    modbus_id        id of your modbus: component            (required)
+#    address          Modbus address                          (default 1)
+#    id_prefix        unique prefix                           (default nibe_hp)
+#    name_prefix      entity name prefix                      (default "Heat pump")
+#    update_interval  polling interval                        (default 30s)
+#
+#  Register map: NIBE "MODBUS 40" variables list (common F-series
+#  variables). Written from scratch. Status: testing.
+# =====================================================================
+
+defaults:
+  address: "1"
+  id_prefix: nibe_hp
+  name_prefix: Heat pump
+  update_interval: 30s
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    setup_priority: -10
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_outdoor
+    name: "${name_prefix} Outdoor (BT1)"
+    register_type: holding
+    address: 40004
+    reuse_previous_range: false
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: if ((int16_t) x == -32768) return NAN; return x * 0.1;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_supply
+    name: "${name_prefix} Supply (BT2)"
+    register_type: holding
+    address: 40008
+    reuse_previous_range: false
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: if ((int16_t) x == -32768) return NAN; return x * 0.1;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_return
+    name: "${name_prefix} Return (BT3)"
+    register_type: holding
+    address: 40012
+    reuse_previous_range: false
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: if ((int16_t) x == -32768) return NAN; return x * 0.1;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_hw_top
+    name: "${name_prefix} Hot water top (BT7)"
+    register_type: holding
+    address: 40013
+    reuse_previous_range: false
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: if ((int16_t) x == -32768) return NAN; return x * 0.1;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_hw_load
+    name: "${name_prefix} Hot water charging (BT6)"
+    register_type: holding
+    address: 40014
+    reuse_previous_range: false
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: if ((int16_t) x == -32768) return NAN; return x * 0.1;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_room
+    name: "${name_prefix} Room (BT50)"
+    register_type: holding
+    address: 40033
+    reuse_previous_range: false
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    disabled_by_default: true
+    filters:
+      - lambda: if ((int16_t) x == -32768) return NAN; return x * 0.1;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_calc_supply
+    name: "${name_prefix} Calculated supply"
+    register_type: holding
+    address: 43009
+    reuse_previous_range: false
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: if ((int16_t) x == -32768) return NAN; return x * 0.1;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_brine_in
+    name: "${name_prefix} Brine in (BT10)"
+    register_type: holding
+    address: 40015
+    reuse_previous_range: false
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    disabled_by_default: true
+    filters:
+      - lambda: if ((int16_t) x == -32768) return NAN; return x * 0.1;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_brine_out
+    name: "${name_prefix} Brine out (BT11)"
+    register_type: holding
+    address: 40016
+    reuse_previous_range: false
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    disabled_by_default: true
+    filters:
+      - lambda: if ((int16_t) x == -32768) return NAN; return x * 0.1;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_hot_gas
+    name: "${name_prefix} Hot gas (BT14)"
+    register_type: holding
+    address: 40018
+    reuse_previous_range: false
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    disabled_by_default: true
+    filters:
+      - lambda: if ((int16_t) x == -32768) return NAN; return x * 0.1;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_supply2
+    name: "${name_prefix} Supply circuit 2"
+    register_type: holding
+    address: 40007
+    reuse_previous_range: false
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    disabled_by_default: true
+    filters:
+      - lambda: if ((int16_t) x == -32768) return NAN; return x * 0.1;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_dm
+    name: "${name_prefix} Degree minutes"
+    register_type: holding
+    address: 43005
+    reuse_previous_range: false
+    value_type: S_WORD
+    unit_of_measurement: "DM"
+    state_class: measurement
+    accuracy_decimals: 0
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_el_add
+    name: "${name_prefix} Electric addition power"
+    register_type: holding
+    address: 43084
+    reuse_previous_range: false
+    value_type: S_WORD
+    unit_of_measurement: "kW"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 2
+    filters: [ multiply: 0.01 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_alarm
+    name: "${name_prefix} Alarm number"
+    icon: mdi:alert-circle-outline
+    register_type: holding
+    address: 45001
+    reuse_previous_range: false
+    value_type: S_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_prio_raw
+    internal: true
+    register_type: holding
+    address: 43086
+    reuse_previous_range: false
+    value_type: S_WORD
+    on_value:
+      - lambda: |-
+          const char *t = "Unknown";
+          switch ((int) x) {
+            case 10: t = "Off"; break;
+            case 20: t = "Hot water"; break;
+            case 30: t = "Heating"; break;
+            case 40: case 41: t = "Pool"; break;
+            case 50: t = "Transfer"; break;
+            case 60: t = "Cooling"; break;
+          }
+          id(${id_prefix}_prio).publish_state(t);
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_comp_raw
+    internal: true
+    register_type: holding
+    address: 43427
+    reuse_previous_range: false
+    value_type: S_WORD
+    on_value:
+      - lambda: |-
+          const char *t = "Unknown";
+          switch ((int) x) {
+            case 20: t = "Stopped"; break;
+            case 40: t = "Starting"; break;
+            case 60: t = "Running"; break;
+            case 100: t = "Stopping"; break;
+          }
+          id(${id_prefix}_comp).publish_state(t);
+
+text_sensor:
+  - platform: template
+    id: ${id_prefix}_prio
+    name: "${name_prefix} Priority"
+    icon: mdi:priority-high
+  - platform: template
+    id: ${id_prefix}_comp
+    name: "${name_prefix} Compressor"
+    icon: mdi:engine
+
+binary_sensor:
+  - platform: template
+    id: ${id_prefix}_comp_on
+    name: "${name_prefix} Compressor running"
+    device_class: running
+    lambda: |-
+      if (!id(${id_prefix}_comp).has_state()) return {};
+      return id(${id_prefix}_comp).state == "Running";
+
+number:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_heat_curve
+    name: "${name_prefix} Heat curve"
+    register_type: holding
+    address: 47007
+    reuse_previous_range: false
+    value_type: S_WORD
+    use_write_multiple: true
+    min_value: 0
+    max_value: 15
+    step: 1
+    mode: box
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_offset
+    name: "${name_prefix} Heat curve offset"
+    register_type: holding
+    address: 47011
+    reuse_previous_range: false
+    value_type: S_WORD
+    use_write_multiple: true
+    min_value: -10
+    max_value: 10
+    step: 1
+    mode: box
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_min_supply
+    name: "${name_prefix} Min supply temperature"
+    register_type: holding
+    address: 47015
+    reuse_previous_range: false
+    value_type: S_WORD
+    use_write_multiple: true
+    min_value: 5
+    max_value: 70
+    step: 1
+    mode: box
+    multiply: 10
+    unit_of_measurement: "°C"
+    device_class: temperature
+    entity_category: config
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_max_supply
+    name: "${name_prefix} Max supply temperature"
+    register_type: holding
+    address: 47019
+    reuse_previous_range: false
+    value_type: S_WORD
+    use_write_multiple: true
+    min_value: 5
+    max_value: 70
+    step: 1
+    mode: box
+    multiply: 10
+    unit_of_measurement: "°C"
+    device_class: temperature
+    entity_category: config
+
+select:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_hw_mode
+    name: "${name_prefix} Hot water mode"
+    icon: mdi:water-boiler
+    address: 47041
+    reuse_previous_range: false
+    value_type: S_WORD
+    use_write_multiple: true
+    optionsmap: { "Economy": 0, "Normal": 1, "Luxury": 2 }
+

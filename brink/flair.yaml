@@ -39,7 +39,7 @@ sensor:
     internal: true
     register_type: read
     address: 4022
-    force_new_range: true
+    reuse_previous_range: false
     value_type: U_WORD
     accuracy_decimals: 0
     on_value:
@@ -81,7 +81,7 @@ sensor:
     name: "${name_prefix} Supply flow setpoint"
     register_type: read
     address: 4031
-    force_new_range: true
+    reuse_previous_range: false
     value_type: U_WORD
     unit_of_measurement: "m³/h"
     device_class: volume_flow_rate
@@ -139,7 +139,7 @@ sensor:
     name: "${name_prefix} Exhaust flow setpoint"
     register_type: read
     address: 4041
-    force_new_range: true
+    reuse_previous_range: false
     value_type: U_WORD
     unit_of_measurement: "m³/h"
     device_class: volume_flow_rate
@@ -197,7 +197,7 @@ sensor:
     name: "${name_prefix} Bypass status"
     register_type: read
     address: 4050
-    force_new_range: true
+    reuse_previous_range: false
     value_type: U_WORD
     accuracy_decimals: 0
     entity_category: diagnostic
@@ -207,7 +207,7 @@ sensor:
     name: "${name_prefix} Frost heater power"
     register_type: read
     address: 4071
-    force_new_range: true
+    reuse_previous_range: false
     value_type: U_WORD
     unit_of_measurement: "%"
     state_class: measurement
@@ -229,7 +229,7 @@ sensor:
     name: "${name_prefix} Outdoor temperature (NTC1)"
     register_type: read
     address: 4081
-    force_new_range: true
+    reuse_previous_range: false
     value_type: S_WORD
     unit_of_measurement: "°C"
     device_class: temperature
@@ -242,7 +242,7 @@ sensor:
     internal: true
     register_type: read
     address: 4100
-    force_new_range: true
+    reuse_previous_range: false
     value_type: U_WORD
     accuracy_decimals: 0
   - platform: modbus_controller
@@ -251,7 +251,7 @@ sensor:
     name: "${name_prefix} Filter hours"
     register_type: read
     address: 4115
-    force_new_range: true
+    reuse_previous_range: false
     value_type: U_WORD
     unit_of_measurement: "h"
     device_class: duration
@@ -264,7 +264,7 @@ sensor:
     internal: true
     register_type: holding
     address: 8003
-    force_new_range: true
+    reuse_previous_range: false
     value_type: U_WORD
     accuracy_decimals: 0
 

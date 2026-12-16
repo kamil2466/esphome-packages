@@ -44,6 +44,7 @@ board or DIN controller running ESPHome that has the right port (RS485 or CAN).
 | Midea M-Thermal heat pump (Rotenso, Airwell, Ferroli …) | [`midea/heat-pump.yaml`](midea/) | testing (`main`) |
 | LG THERMA V heat pump | [`lg/therma-v.yaml`](lg/) | testing (`main`) |
 | Samsung EHS heat pump (MIM-B19N) | [`samsung/ehs-mim-b19n.yaml`](samsung/) | testing (`main`) |
+| NIBE F-series heat pump (MODBUS 40) | [`nibe/f-series-modbus40.yaml`](nibe/) | testing (`main`) |
 | KinCony single-phase energy meter | [`kincony/meter-1p.yaml`](kincony/) | testing (`main`) |
 | KinCony three-phase energy meter (KC868-Meter-7P) | [`kincony/meter-3p.yaml`](kincony/) | testing (`main`) |
 | Galletti FM fan coil | [`galletti/fm.yaml`](galletti/) | testing (`main`) |
