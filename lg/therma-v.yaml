@@ -1,0 +1,407 @@
+# =====================================================================
+#  LG THERMA V air-to-water heat pump – Modbus RTU package
+#  (built-in Modbus of the THERMA V indoor unit / monobloc PCB)
+#
+#  Connection: Modbus terminals (A/B, often marked CN_COM / BMS) on the
+#  indoor unit or monobloc PCB – see your installation manual.
+#  To enable Modbus: option switch 1, No. 1 = ON, then set
+#  "Modbus Address" in the installer settings of the wired remote.
+#  Serial: 9600 8N1. Default address here: 1.
+#
+#  NOT for the external LG gateway PMBUSB00A (different addressing).
+#
+#  Vars:
+#    modbus_id        id of your modbus: component            (required)
+#    address          Modbus address                          (default 1)
+#    id_prefix        unique prefix                           (default lg_hp)
+#    name_prefix      entity name prefix                      (default "Heat pump")
+#    update_interval  polling interval                        (default 15s)
+#
+#  Register map: LG THERMA V installation manual, chapter
+#  "Modbus gateway memory map" (written from scratch). Status: testing.
+# =====================================================================
+
+defaults:
+  address: "1"
+  id_prefix: lg_hp
+  name_prefix: Heat pump
+  update_interval: 15s
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    command_throttle: 100ms
+    setup_priority: -10
+
+# ---------------------------------------------------------------- coils
+switch:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_heating
+    name: "${name_prefix} Space heating"
+    icon: mdi:heat-pump
+    register_type: coil
+    address: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_dhw
+    name: "${name_prefix} Hot water"
+    icon: mdi:water-boiler
+    register_type: coil
+    address: 1
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_silent
+    name: "${name_prefix} Silent mode"
+    icon: mdi:volume-off
+    register_type: coil
+    address: 2
+
+button:
+  - platform: template
+    id: ${id_prefix}_disinfection
+    name: "${name_prefix} Start disinfection"
+    icon: mdi:bacteria
+    on_press:
+      - lambda: |-
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_coil(id(${id_prefix}), 3, true);
+          id(${id_prefix})->queue_command(cmd);
+
+# ------------------------------------------------------ holding registers
+select:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_mode
+    name: "${name_prefix} Operation mode"
+    icon: mdi:thermostat
+    address: 0
+    value_type: U_WORD
+    optionsmap: { "Cool": 0, "Auto": 3, "Heat": 4 }
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_control
+    name: "${name_prefix} Control method"
+    address: 1
+    value_type: U_WORD
+    entity_category: config
+    optionsmap: { "Water outlet": 0, "Water inlet": 1, "Room air": 2 }
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_energy_state
+    name: "${name_prefix} Energy state"
+    address: 9
+    value_type: U_WORD
+    entity_category: config
+    optionsmap:
+      "Not used": 0
+      "Forced off": 1
+      "Normal": 2
+      "On-recommendation": 3
+      "On-command": 4
+      "On-command step 2": 5
+      "On-recommendation step 1": 6
+      "Energy saving": 7
+      "Super energy saving": 8
+
+number:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_target_c1
+    name: "${name_prefix} Target temperature circuit 1"
+    register_type: holding
+    address: 2
+    value_type: S_WORD
+    multiply: 10
+    unit_of_measurement: "°C"
+    device_class: temperature
+    min_value: 15
+    max_value: 65
+    step: 0.5
+    mode: box
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_target_c2
+    name: "${name_prefix} Target temperature circuit 2"
+    register_type: holding
+    address: 5
+    value_type: S_WORD
+    multiply: 10
+    unit_of_measurement: "°C"
+    device_class: temperature
+    min_value: 15
+    max_value: 65
+    step: 0.5
+    mode: box
+    disabled_by_default: true
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_dhw_target
+    name: "${name_prefix} Hot water target"
+    register_type: holding
+    address: 8
+    value_type: S_WORD
+    multiply: 10
+    unit_of_measurement: "°C"
+    device_class: temperature
+    min_value: 30
+    max_value: 80
+    step: 1
+    mode: box
+
+# -------------------------------------------------------- input registers
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_error
+    name: "${name_prefix} Error code"
+    icon: mdi:alert-circle-outline
+    register_type: read
+    address: 0
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_cycle_raw
+    internal: true
+    register_type: read
+    address: 1
+    value_type: U_WORD
+    on_value:
+      - lambda: |-
+          const char *s = "Unknown";
+          switch ((int) x) { case 0: s = "Standby"; break; case 1: s = "Cooling"; break; case 2: s = "Heating"; break; }
+          id(${id_prefix}_cycle).publish_state(s);
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_in
+    name: "${name_prefix} Water inlet"
+    register_type: read
+    address: 2
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_out
+    name: "${name_prefix} Water outlet"
+    register_type: read
+    address: 3
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_backup
+    name: "${name_prefix} Backup heater outlet"
+    register_type: read
+    address: 4
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    disabled_by_default: true
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_dhw
+    name: "${name_prefix} Hot water tank"
+    register_type: read
+    address: 5
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_solar
+    name: "${name_prefix} Solar collector"
+    register_type: read
+    address: 6
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    disabled_by_default: true
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_room1
+    name: "${name_prefix} Room circuit 1"
+    register_type: read
+    address: 7
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_flow
+    name: "${name_prefix} Flow rate"
+    icon: mdi:waves-arrow-right
+    register_type: read
+    address: 8
+    value_type: U_WORD
+    unit_of_measurement: "L/min"
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_flow2
+    name: "${name_prefix} Flow circuit 2"
+    register_type: read
+    address: 9
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    disabled_by_default: true
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_room2
+    name: "${name_prefix} Room circuit 2"
+    register_type: read
+    address: 10
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    disabled_by_default: true
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_outdoor
+    name: "${name_prefix} Outdoor air"
+    register_type: read
+    address: 12
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [ multiply: 0.1 ]
+  # delta T outlet - inlet (useful to see if the unit really works)
+  - platform: template
+    id: ${id_prefix}_delta_t
+    name: "${name_prefix} Delta T"
+    unit_of_measurement: "K"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: ${update_interval}
+    lambda: |-
+      float a = id(${id_prefix}_t_out).state, b = id(${id_prefix}_t_in).state;
+      if (std::isnan(a) || std::isnan(b)) return NAN;
+      return a - b;
+
+text_sensor:
+  - platform: template
+    id: ${id_prefix}_cycle
+    name: "${name_prefix} Outdoor unit cycle"
+    icon: mdi:sync
+
+# ------------------------------------------------------- discrete inputs
+binary_sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_flow_low
+    name: "${name_prefix} Water flow too low"
+    device_class: problem
+    register_type: discrete_input
+    address: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pump
+    name: "${name_prefix} Water pump"
+    device_class: running
+    register_type: discrete_input
+    address: 1
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_ext_pump
+    name: "${name_prefix} External water pump"
+    device_class: running
+    register_type: discrete_input
+    address: 2
+    disabled_by_default: true
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_compressor
+    name: "${name_prefix} Compressor"
+    device_class: running
+    register_type: discrete_input
+    address: 3
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_defrost
+    name: "${name_prefix} Defrosting"
+    icon: mdi:snowflake-melt
+    register_type: discrete_input
+    address: 4
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_dhw_heating
+    name: "${name_prefix} Hot water heating"
+    device_class: running
+    register_type: discrete_input
+    address: 5
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_disinfection_on
+    name: "${name_prefix} Disinfection running"
+    register_type: discrete_input
+    address: 6
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_silent_on
+    name: "${name_prefix} Silent mode active"
+    register_type: discrete_input
+    address: 7
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_solar_pump
+    name: "${name_prefix} Solar pump"
+    device_class: running
+    register_type: discrete_input
+    address: 9
+    disabled_by_default: true
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_backup1
+    name: "${name_prefix} Backup heater 1"
+    device_class: heat
+    register_type: discrete_input
+    address: 10
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_backup2
+    name: "${name_prefix} Backup heater 2"
+    device_class: heat
+    register_type: discrete_input
+    address: 11
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_dhw_booster
+    name: "${name_prefix} Hot water booster heater"
+    device_class: heat
+    register_type: discrete_input
+    address: 12
