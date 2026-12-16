@@ -1,0 +1,358 @@
+# =====================================================================
+#  BRINK Flair (UWA2-B / UWA2-E board) – Modbus RTU package
+#  Same Modbus interface: Wolf CWL Excellent, Ubbink Ubiflux Vigor (OEM).
+#
+#  Connection: Modbus connector X15 on the UWA2-B board (remove the
+#  terminator X12 if not needed). Factory: address 20, 19200 b/s, EVEN.
+#  Reading: input registers 4000–4544. Settings: holding 6000–7992.
+#  Commands: holding 8000–8011 – reset to defaults after a power loss.
+#
+#  Vars:
+#    modbus_id        id of your modbus: component            (required)
+#    address          Modbus address                          (default 20)
+#    id_prefix        unique prefix                           (default brink)
+#    name_prefix      entity name prefix                      (default "Recuperator")
+#    update_interval  polling interval                        (default 15s)
+#
+#  Register map: Brink "Modbus UWA2-B/UWA2-E" installation regulations
+#  (614882-D). Written from the manufacturer document. Status: testing.
+# =====================================================================
+
+defaults:
+  address: "20"
+  id_prefix: brink
+  name_prefix: Recuperator
+  update_interval: 15s
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    command_throttle: 100ms
+    setup_priority: -10
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_vent_mode_raw
+    internal: true
+    register_type: read
+    address: 4022
+    force_new_range: true
+    value_type: U_WORD
+    accuracy_decimals: 0
+    on_value:
+      - lambda: |-
+          int v = (int) x;
+          if (v >= 0 && v <= 3) id(${id_prefix}_level).publish_state((size_t) v);
+          static const char *const n[] = {"Holiday", "Low", "Normal", "High", "Auto"};
+          const char *m = (v >= 0 && v <= 4) ? n[v] : "?";
+          if (id(${id_prefix}_vent_mode).state != m) id(${id_prefix}_vent_mode).publish_state(m);
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_p_supply
+    name: "${name_prefix} Supply pressure"
+    register_type: read
+    address: 4023
+    value_type: S_WORD
+    unit_of_measurement: "Pa"
+    device_class: pressure
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters: [multiply: 0.1]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_p_exhaust
+    name: "${name_prefix} Exhaust pressure"
+    register_type: read
+    address: 4024
+    value_type: S_WORD
+    unit_of_measurement: "Pa"
+    device_class: pressure
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters: [multiply: 0.1]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_flow_sp_supply
+    name: "${name_prefix} Supply flow setpoint"
+    register_type: read
+    address: 4031
+    force_new_range: true
+    value_type: U_WORD
+    unit_of_measurement: "m³/h"
+    device_class: volume_flow_rate
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_flow_supply
+    name: "${name_prefix} Supply flow"
+    register_type: read
+    address: 4032
+    value_type: U_WORD
+    unit_of_measurement: "m³/h"
+    device_class: volume_flow_rate
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_rpm_supply
+    name: "${name_prefix} Supply fan speed"
+    register_type: read
+    address: 4034
+    value_type: U_WORD
+    unit_of_measurement: "rpm"
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_supply
+    name: "${name_prefix} Supply temperature"
+    register_type: read
+    address: 4036
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [multiply: 0.1]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_rh_supply
+    name: "${name_prefix} Supply humidity"
+    register_type: read
+    address: 4037
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    device_class: humidity
+    state_class: measurement
+    accuracy_decimals: 0
+    filters: [multiply: 0.1]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_flow_sp_exhaust
+    name: "${name_prefix} Exhaust flow setpoint"
+    register_type: read
+    address: 4041
+    force_new_range: true
+    value_type: U_WORD
+    unit_of_measurement: "m³/h"
+    device_class: volume_flow_rate
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_flow_exhaust
+    name: "${name_prefix} Exhaust flow"
+    register_type: read
+    address: 4042
+    value_type: U_WORD
+    unit_of_measurement: "m³/h"
+    device_class: volume_flow_rate
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_rpm_exhaust
+    name: "${name_prefix} Exhaust fan speed"
+    register_type: read
+    address: 4044
+    value_type: U_WORD
+    unit_of_measurement: "rpm"
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_exhaust
+    name: "${name_prefix} Exhaust temperature"
+    register_type: read
+    address: 4046
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [multiply: 0.1]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_rh_exhaust
+    name: "${name_prefix} Exhaust humidity"
+    register_type: read
+    address: 4047
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    device_class: humidity
+    state_class: measurement
+    accuracy_decimals: 0
+    filters: [multiply: 0.1]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_bypass_status
+    name: "${name_prefix} Bypass status"
+    register_type: read
+    address: 4050
+    force_new_range: true
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_frost_heater
+    name: "${name_prefix} Frost heater power"
+    register_type: read
+    address: 4071
+    force_new_range: true
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_frost_fan_red
+    name: "${name_prefix} Frost fan reduction"
+    register_type: read
+    address: 4072
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_outdoor
+    name: "${name_prefix} Outdoor temperature (NTC1)"
+    register_type: read
+    address: 4081
+    force_new_range: true
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [multiply: 0.1]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_filter_dirty_raw
+    internal: true
+    register_type: read
+    address: 4100
+    force_new_range: true
+    value_type: U_WORD
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_filter_hours
+    name: "${name_prefix} Filter hours"
+    register_type: read
+    address: 4115
+    force_new_range: true
+    value_type: U_WORD
+    unit_of_measurement: "h"
+    device_class: duration
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_standby_raw
+    internal: true
+    register_type: holding
+    address: 8003
+    force_new_range: true
+    value_type: U_WORD
+    accuracy_decimals: 0
+
+text_sensor:
+  - platform: template
+    id: ${id_prefix}_vent_mode
+    name: "${name_prefix} Ventilation mode"
+
+binary_sensor:
+  - platform: template
+    id: ${id_prefix}_filter_dirty
+    name: "${name_prefix} Filter dirty"
+    device_class: problem
+    lambda: return id(${id_prefix}_filter_dirty_raw).state == 1;
+  - platform: template
+    id: ${id_prefix}_bypass_open
+    name: "${name_prefix} Bypass open"
+    device_class: opening
+    lambda: return id(${id_prefix}_bypass_status).state == 3;
+
+select:
+  # Ventilation level through Modbus control "switch" (8000 = 1, 8001 = level).
+  - platform: template
+    id: ${id_prefix}_level
+    name: "${name_prefix} Ventilation level"
+    options: ["Holiday", "Low", "Normal", "High"]
+    set_action:
+      - lambda: |-
+          auto idx = id(${id_prefix}_level).index_of(x.c_str(), x.size());
+          if (!idx.has_value()) return;
+          auto *c = id(${id_prefix});
+          c->queue_command(esphome::modbus_controller::ModbusCommandItem::create_write_single_command(c, 8000, 1));
+          c->queue_command(esphome::modbus_controller::ModbusCommandItem::create_write_single_command(c, 8001, (uint16_t) *idx));
+          id(${id_prefix}_level).publish_state(*idx);
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_modbus_control
+    name: "${name_prefix} Modbus control"
+    address: 8000
+    value_type: U_WORD
+    entity_category: config
+    optionsmap: { "Off (unit panel)": 0, "Level": 1, "Flow rate": 2 }
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_bypass_mode
+    name: "${name_prefix} Bypass mode"
+    address: 6100
+    value_type: U_WORD
+    entity_category: config
+    optionsmap: { "Automatic": 0, "Closed": 1, "Open": 2 }
+
+number:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_flow_set
+    name: "${name_prefix} Flow rate (Modbus)"
+    register_type: holding
+    address: 8002
+    value_type: U_WORD
+    unit_of_measurement: "m³/h"
+    min_value: 0
+    max_value: 600
+    step: 5
+    mode: box
+
+switch:
+  - platform: template
+    id: ${id_prefix}_standby
+    name: "${name_prefix} Standby"
+    lambda: |-
+      float v = id(${id_prefix}_standby_raw).state;
+      if (std::isnan(v)) return {};
+      return v == 1;
+    turn_on_action:
+      - lambda: |-
+          auto *c = id(${id_prefix});
+          c->queue_command(esphome::modbus_controller::ModbusCommandItem::create_write_single_command(c, 8003, 1));
+    turn_off_action:
+      - lambda: |-
+          auto *c = id(${id_prefix});
+          c->queue_command(esphome::modbus_controller::ModbusCommandItem::create_write_single_command(c, 8003, 2));
+
+button:
+  - platform: template
+    id: ${id_prefix}_filter_reset
+    name: "${name_prefix} Reset filter warning"
+    entity_category: config
+    on_press:
+      - lambda: |-
+          auto *c = id(${id_prefix});
+          c->queue_command(esphome::modbus_controller::ModbusCommandItem::create_write_single_command(c, 8010, 1));

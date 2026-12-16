@@ -1,0 +1,323 @@
+# =====================================================================
+#  PRO-VENT MISTRAL (controller RC7 / S7, "RC7 easy") – Modbus RTU package
+#
+#  RJ45 socket "MODBUS" on the unit housing (T568B): brown = A,
+#  white-brown = B, orange / blue = GND. Older units: green = A,
+#  white-green = B.
+#  Factory: 19200 b/s, EVEN parity, 1 stop bit, address 1 – change in
+#  RC7 menu: Advanced > Installation parameters > Remote access,
+#  then power off for ~5 s.
+#
+#  Vars:
+#    modbus_id        id of your modbus: component            (required)
+#    address          Modbus address                          (default 1)
+#    id_prefix        unique prefix                           (default provent)
+#    name_prefix      entity name prefix                      (default "Recuperator")
+#    update_interval  polling interval                        (default 15s)
+#
+#  Register map: PRO-VENT "Opis rejestrów Modbus S7" (manufacturer PDF)
+#  and "Opis komunikacji Modbus". Addresses as in the map (0-based).
+#  Functions depend on the unit's equipment (bypass, GWC, heater, Clean R);
+#  missing ones stay "unknown". Status: testing.
+#  Note: RC7 premium / home controllers use the S6 map – not this file.
+# =====================================================================
+
+defaults:
+  address: "1"
+  id_prefix: provent
+  name_prefix: Recuperator
+  update_interval: 15s
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    command_throttle: 100ms
+    setup_priority: -10
+
+select:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_speed
+    name: "${name_prefix} Fan speed"
+    address: 4
+    value_type: U_WORD
+    optionsmap: { "Stop": 0, "1": 1, "2": 2, "3": 3, "4": 4 }
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_mode
+    name: "${name_prefix} Control mode"
+    address: 5
+    value_type: U_WORD
+    optionsmap: { "Manual": 0, "Auto": 1 }
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_season
+    name: "${name_prefix} Season"
+    address: 3
+    value_type: U_WORD
+    optionsmap: { "Summer": 0, "Winter": 1, "Auto": 2 }
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_fans
+    name: "${name_prefix} Fans"
+    address: 7
+    value_type: U_WORD
+    entity_category: config
+    optionsmap: { "Exhaust only": 0, "Both": 1 }
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_bypass_mode
+    name: "${name_prefix} Bypass"
+    address: 8
+    value_type: U_WORD
+    optionsmap: { "Closed": 0, "Open": 1, "By temperature": 2 }
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_gwc_mode
+    name: "${name_prefix} GWC"
+    address: 9
+    value_type: U_WORD
+    optionsmap: { "Off": 0, "On": 1, "By temperature": 2 }
+
+number:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_boost_time
+    name: "${name_prefix} Boost time"
+    register_type: holding
+    address: 6
+    value_type: U_WORD
+    unit_of_measurement: min
+    min_value: 0
+    max_value: 99
+    step: 1
+    mode: box
+    entity_category: config
+
+switch:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_boost
+    name: "${name_prefix} Boost (airing)"
+    register_type: coil
+    address: 0
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_filters
+    name: "${name_prefix} Filter status"
+    register_type: read
+    address: 103
+    value_type: U_WORD
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_alarms
+    name: "${name_prefix} Alarm flags"
+    register_type: read
+    address: 101
+    value_type: U_WORD
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_estop
+    name: "${name_prefix} Emergency stop state"
+    register_type: read
+    address: 110
+    value_type: U_WORD
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_ch1
+    name: "${name_prefix} Temperature channel 1"
+    register_type: read
+    address: 120
+    force_new_range: true
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - lambda: |-
+          return x == -32768 ? NAN : x * 0.5f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_ch2
+    name: "${name_prefix} Temperature channel 2"
+    register_type: read
+    address: 121
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - lambda: |-
+          return x == -32768 ? NAN : x * 0.5f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_ch3
+    name: "${name_prefix} Temperature channel 3"
+    register_type: read
+    address: 122
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - lambda: |-
+          return x == -32768 ? NAN : x * 0.5f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_ch4
+    name: "${name_prefix} Temperature channel 4"
+    register_type: read
+    address: 123
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - lambda: |-
+          return x == -32768 ? NAN : x * 0.5f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_ch5
+    name: "${name_prefix} Temperature channel 5"
+    register_type: read
+    address: 124
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - lambda: |-
+          return x == -32768 ? NAN : x * 0.5f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_ch6
+    name: "${name_prefix} Temperature channel 6"
+    register_type: read
+    address: 125
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - lambda: |-
+          return x == -32768 ? NAN : x * 0.5f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_ch7
+    name: "${name_prefix} Temperature channel 7"
+    register_type: read
+    address: 126
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - lambda: |-
+          return x == -32768 ? NAN : x * 0.5f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_ch8
+    name: "${name_prefix} Temperature channel 8"
+    register_type: read
+    address: 127
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - lambda: |-
+          return x == -32768 ? NAN : x * 0.5f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_ch9
+    name: "${name_prefix} Temperature channel 9"
+    register_type: read
+    address: 128
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - lambda: |-
+          return x == -32768 ? NAN : x * 0.5f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_ch10
+    name: "${name_prefix} Temperature channel 10"
+    register_type: read
+    address: 129
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - lambda: |-
+          return x == -32768 ? NAN : x * 0.5f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_ch11
+    name: "${name_prefix} Temperature channel 11"
+    register_type: read
+    address: 130
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - lambda: |-
+          return x == -32768 ? NAN : x * 0.5f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_t_ch12
+    name: "${name_prefix} Temperature channel 12"
+    register_type: read
+    address: 131
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - lambda: |-
+          return x == -32768 ? NAN : x * 0.5f;
+
+binary_sensor:
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_bypass_open", name: "${name_prefix} Bypass open", register_type: discrete_input, address: 161, device_class: opening }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_gwc_on", name: "${name_prefix} GWC running", register_type: discrete_input, address: 162, device_class: running }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_heater_on", name: "${name_prefix} Secondary heater running", register_type: discrete_input, address: 163, device_class: running }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_filter_soon", name: "${name_prefix} Filter change soon", register_type: discrete_input, address: 102, device_class: problem }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_filter_now", name: "${name_prefix} Filter change urgent", register_type: discrete_input, address: 139, device_class: problem }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_frozen", name: "${name_prefix} Heat exchanger frozen", register_type: discrete_input, address: 136, device_class: problem }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_no_supply", name: "${name_prefix} No supply airflow", register_type: discrete_input, address: 128, device_class: problem }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_no_exhaust", name: "${name_prefix} No exhaust airflow", register_type: discrete_input, address: 129, device_class: problem }
+  - { platform: modbus_controller, modbus_controller_id: "${id_prefix}", id: "${id_prefix}_alarm", name: "${name_prefix} Alarm", register_type: read, address: 101, bitmask: 0xFFFF, device_class: problem }

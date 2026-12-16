@@ -31,6 +31,8 @@ board or DIN controller running ESPHome that has the right port (RS485 or CAN).
 | Komfovent Domekt (C6 / C6M) – heat recovery ventilation unit | [`komfovent/c6.yaml`](komfovent/) | testing (`main`) |
 | ALNOR HRU (HRQ-Modbus) – heat recovery ventilation unit | [`alnor/hru.yaml`](alnor/) | testing (`main`) |
 | Wanas (TECH ST-340) – heat recovery ventilation unit | [`wanas/st-340.yaml`](wanas/) | testing (`main`) |
+| PRO-VENT MISTRAL (RC7, S7 map) – heat recovery ventilation unit | [`provent/mistral-s7.yaml`](provent/) | testing (`main`) |
+| BRINK Flair (UWA2-B) – heat recovery ventilation unit | [`brink/flair.yaml`](brink/) | testing (`main`) |
 | SOFAR KTLX-G3 / KTLM-G3 – solar inverter (G3 protocol) | [`sofar/g3.yaml`](sofar/) | testing (`main`) |
 | Growatt – solar inverter (built-in `growatt_solar`) | [`growatt/inverter.yaml`](growatt/) | testing (`main`) |
 | Deye SUN-…K-SG04LP3 – 3-phase hybrid inverter | [`deye/sg04lp3.yaml`](deye/) | testing (`main`) |
