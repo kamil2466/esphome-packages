@@ -1,0 +1,518 @@
+# =====================================================================
+#  Deye 3-phase low-voltage hybrid inverters SUN-5K…12K-SG04LP3
+#  (also sold as Sunsynk 3-phase LV), RS485 Modbus RTU
+#  ESPHome package – hardware independent (needs only an existing `modbus:`)
+#
+#  Required vars:
+#    modbus_id        id of the `modbus:` component in your device config
+#    address          Modbus address of the device
+#    id_prefix        unique prefix for ids (letters, digits, _)
+#    name_prefix      prefix for entity names
+#    update_interval  polling interval, e.g. 30s
+#
+#  Serial line: 9600 b/s, 8 data bits, parity NONE, 1 stop bit, address 1
+#  (Modbus port of the inverter – not the BMS port).
+#
+#  Register map – Deye SG04LP3 holding registers (function 0x03), 0-based:
+#    500 running state (0 standby, 1 self-check, 2 normal, 3 alarm, 4 fault)
+#    514/515 battery charge/discharge today [0.1 kWh]
+#    516/518 battery charge/discharge total [U32 low word first, 0.1 kWh]
+#    520/521 grid bought/sold today [0.1 kWh]
+#    522/524 grid bought/sold total [U32 LWF, 0.1 kWh]
+#    526 load today [0.1 kWh]          527 load total [U32 LWF, 0.1 kWh]
+#    529 PV today [0.1 kWh]            534 PV total [U32 LWF, 0.1 kWh]
+#    540/541 DC/AC temperature [0.1 °C, offset 1000]
+#    586 battery temperature [0.1 °C, offset 1000]
+#    587 battery voltage [0.01 V]      588 battery SOC [%]
+#    590 battery power [W, signed, + discharge]  591 battery current [0.01 A]
+#    598/599/600 grid voltage L1/L2/L3 [0.1 V]
+#    625 total grid power [W, signed, + import]
+#    650/651/652 load power L1/L2/L3 [W]   653 total load power [W]
+#    672/673 PV1/PV2 power [W]
+#    676/677 PV1 voltage [0.1 V] / current [0.1 A]   678/679 PV2
+#  Status: testing – not yet verified on a real inverter.
+# =====================================================================
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    offline_skip_updates: 2
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pv1_power
+    name: "${name_prefix} PV1 power"
+    register_type: holding
+    address: 0x02A0
+    value_type: U_WORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pv2_power
+    name: "${name_prefix} PV2 power"
+    register_type: holding
+    address: 0x02A1
+    value_type: U_WORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pv1_voltage
+    name: "${name_prefix} PV1 voltage"
+    register_type: holding
+    address: 0x02A4
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pv1_current
+    name: "${name_prefix} PV1 current"
+    register_type: holding
+    address: 0x02A5
+    value_type: U_WORD
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pv2_voltage
+    name: "${name_prefix} PV2 voltage"
+    register_type: holding
+    address: 0x02A6
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pv2_current
+    name: "${name_prefix} PV2 current"
+    register_type: holding
+    address: 0x02A7
+    value_type: U_WORD
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_battery_soc
+    name: "${name_prefix} Battery SOC"
+    register_type: holding
+    address: 0x024C
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    device_class: battery
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_battery_power
+    name: "${name_prefix} Battery power"
+    register_type: holding
+    address: 0x024E
+    value_type: S_WORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_battery_voltage
+    name: "${name_prefix} Battery voltage"
+    register_type: holding
+    address: 0x024B
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_battery_current
+    name: "${name_prefix} Battery current"
+    register_type: holding
+    address: 0x024F
+    value_type: S_WORD
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_battery_temperature
+    name: "${name_prefix} Battery temperature"
+    register_type: holding
+    address: 0x024A
+    value_type: U_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - lambda: "return (x - 1000) * 0.1f;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_grid_power
+    name: "${name_prefix} Grid power"
+    register_type: holding
+    address: 0x0271
+    value_type: S_WORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_grid_voltage_l1
+    name: "${name_prefix} Grid voltage L1"
+    register_type: holding
+    address: 0x0256
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_grid_voltage_l2
+    name: "${name_prefix} Grid voltage L2"
+    register_type: holding
+    address: 0x0257
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_grid_voltage_l3
+    name: "${name_prefix} Grid voltage L3"
+    register_type: holding
+    address: 0x0258
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_load_power
+    name: "${name_prefix} Load power"
+    register_type: holding
+    address: 0x028D
+    value_type: S_WORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_load_power_l1
+    name: "${name_prefix} Load power L1"
+    register_type: holding
+    address: 0x028A
+    value_type: S_WORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_load_power_l2
+    name: "${name_prefix} Load power L2"
+    register_type: holding
+    address: 0x028B
+    value_type: S_WORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_load_power_l3
+    name: "${name_prefix} Load power L3"
+    register_type: holding
+    address: 0x028C
+    value_type: S_WORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    disabled_by_default: true
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_dc_temperature
+    name: "${name_prefix} DC temperature"
+    register_type: holding
+    address: 0x021C
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - lambda: "return (x - 1000) * 0.1f;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_ac_temperature
+    name: "${name_prefix} AC temperature"
+    register_type: holding
+    address: 0x021D
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    filters:
+      - lambda: "return (x - 1000) * 0.1f;"
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pv_energy_today
+    name: "${name_prefix} PV energy today"
+    register_type: holding
+    address: 0x0211
+    value_type: U_WORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pv_energy_total
+    name: "${name_prefix} PV energy total"
+    register_type: holding
+    address: 0x0216
+    value_type: U_DWORD_R
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_battery_charge_today
+    name: "${name_prefix} Battery charge today"
+    register_type: holding
+    address: 0x0202
+    value_type: U_WORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_battery_discharge_today
+    name: "${name_prefix} Battery discharge today"
+    register_type: holding
+    address: 0x0203
+    value_type: U_WORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_battery_charge_total
+    name: "${name_prefix} Battery charge total"
+    register_type: holding
+    address: 0x0204
+    value_type: U_DWORD_R
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_battery_discharge_total
+    name: "${name_prefix} Battery discharge total"
+    register_type: holding
+    address: 0x0206
+    value_type: U_DWORD_R
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_grid_import_today
+    name: "${name_prefix} Grid import today"
+    register_type: holding
+    address: 0x0208
+    value_type: U_WORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_grid_export_today
+    name: "${name_prefix} Grid export today"
+    register_type: holding
+    address: 0x0209
+    value_type: U_WORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_grid_import_total
+    name: "${name_prefix} Grid import total"
+    register_type: holding
+    address: 0x020A
+    value_type: U_DWORD_R
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_grid_export_total
+    name: "${name_prefix} Grid export total"
+    register_type: holding
+    address: 0x020C
+    value_type: U_DWORD_R
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_load_energy_today
+    name: "${name_prefix} Load energy today"
+    register_type: holding
+    address: 0x020E
+    value_type: U_WORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_load_energy_total
+    name: "${name_prefix} Load energy total"
+    register_type: holding
+    address: 0x020F
+    value_type: U_DWORD_R
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_state_raw
+    internal: true
+    register_type: holding
+    address: 500
+    value_type: U_WORD
+    on_value:
+      - text_sensor.template.publish:
+          id: ${id_prefix}_state
+          state: !lambda |-
+            switch ((int) x) {
+              case 0: return std::string("Standby");
+              case 1: return std::string("Self-check");
+              case 2: return std::string("Normal");
+              case 3: return std::string("Alarm");
+              case 4: return std::string("Fault");
+              default: return std::string("Unknown");
+            }
+
+text_sensor:
+  - platform: template
+    id: ${id_prefix}_state
+    name: "${name_prefix} State"
+    icon: mdi:solar-power-variant
