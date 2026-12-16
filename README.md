@@ -25,6 +25,9 @@ board or DIN controller running ESPHome that has the right port (RS485 or CAN).
 | Growatt – solar inverter (built-in `growatt_solar`) | [`growatt/inverter.yaml`](growatt/) | testing (`main`) |
 | Deye SUN-…K-SG04LP3 – 3-phase hybrid inverter | [`deye/sg04lp3.yaml`](deye/) | testing (`main`) |
 | Pylontech LV CAN battery / BMS – listen only | [`pylontech/can-listen.yaml`](pylontech/) | testing (`main`) |
+| Viessmann E3 heat pump (Vitocal 250 …) – CAN listen only | [`viessmann/vitocal-e3.yaml`](viessmann/) | testing (`main`) |
+| Viessmann Vitocharge VX3 – CAN listen only | [`viessmann/vitocharge-vx3.yaml`](viessmann/) | testing (`main`) |
+| Viessmann energy meter E380 CA – CAN listen only | [`viessmann/e380ca.yaml`](viessmann/) | testing (`main`) |
 | RS485 liquid level / pressure transmitter | [`level/rs485-level-transmitter.yaml`](level/) | testing (`main`) |
 
 ## Gateway templates

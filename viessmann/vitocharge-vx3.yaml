@@ -1,0 +1,109 @@
+# =====================================================================
+#  Viessmann Vitocharge VX3 (E3 hybrid inverter / storage)
+#  CAN – PASSIVE LISTEN ONLY (collect mode). ESPHome package.
+#
+#  Same canbus setup as vitocal-e3.yaml (250 kbit/s, LISTENONLY).
+#  Default CAN ID of the VX3: 0x451.
+#  Vars: canbus_id (required), e3_can_id, id_prefix, name_prefix,
+#        log_unknown, component_ref – see vitocal-e3.yaml.
+#
+#  DIDs and layout from the open3e project (Apache-2.0). Status: testing.
+# =====================================================================
+
+defaults:
+  e3_can_id: "0x451"
+  id_prefix: vx3
+  name_prefix: Vitocharge
+  log_unknown: "false"
+  component_ref: main
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/kamil2466/esphome-packages
+      ref: ${component_ref}
+      path: components
+    components: [viessmann_e3]
+    refresh: 1d
+
+viessmann_e3:
+  - id: ${id_prefix}_e3
+    log_unknown: ${log_unknown}
+
+canbus:
+  - id: !extend ${canbus_id}
+    on_frame:
+      - can_id: ${e3_can_id}
+        then:
+          - lambda: id(${id_prefix}_e3)->feed(can_id, x);
+
+sensor:
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 1664
+    name: "${name_prefix} Battery state of charge"
+    value_type: U8
+    unit_of_measurement: "%"
+    device_class: battery
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 1836
+    name: "${name_prefix} Battery power"   # + discharging, − charging
+    value_type: S32
+    unit_of_measurement: W
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 1690
+    name: "${name_prefix} PV power"
+    value_type: S16
+    unit_of_measurement: W
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 1831
+    offset: 0
+    name: "${name_prefix} PV string 1 power"
+    value_type: S32
+    unit_of_measurement: W
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 1831
+    offset: 4
+    name: "${name_prefix} PV string 2 power"
+    value_type: S32
+    unit_of_measurement: W
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 1801
+    offset: 16
+    name: "${name_prefix} Battery charged total"
+    value_type: U32
+    multiply: 0.001
+    unit_of_measurement: kWh
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 1801
+    offset: 36
+    name: "${name_prefix} Battery discharged total"
+    value_type: U32
+    multiply: 0.001
+    unit_of_measurement: kWh
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2

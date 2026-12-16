@@ -1,0 +1,231 @@
+# =====================================================================
+#  Viessmann E3 heat pump (Vitocal 250-A / 252-A / 150-A … One Base)
+#  CAN – PASSIVE LISTEN ONLY (collect mode). ESPHome package.
+#
+#  The ESP only reads data points the unit broadcasts by itself when a
+#  value changes. It never transmits (canbus mode LISTENONLY).
+#  Which data points are broadcast depends on the model / firmware –
+#  set log_unknown: "true" and watch the log to find more DIDs.
+#
+#  Required in YOUR device config:
+#    canbus:
+#      - platform: esp32_can
+#        id: can_e3
+#        tx_pin: GPIO40
+#        rx_pin: GPIO41
+#        bit_rate: 250KBPS
+#        mode: LISTENONLY
+#        can_id: 0
+#
+#  Vars:
+#    canbus_id     id of the canbus: component           (required)
+#    e3_can_id     CAN ID of the device                    (default 0x693)
+#    id_prefix     unique prefix for ids                   (default vitocal)
+#    name_prefix   prefix for entity names                 (default "Heat pump")
+#    log_unknown   log DIDs not used by any entity         (default "false")
+#    component_ref git ref of this repository for the component (default main)
+#
+#  Data point numbers (DID) and their layout come from the open3e project
+#  (Apache-2.0): https://github.com/open3e/open3e
+#  Status: testing.
+# =====================================================================
+
+defaults:
+  e3_can_id: "0x693"
+  id_prefix: vitocal
+  name_prefix: Heat pump
+  log_unknown: "false"
+  component_ref: main
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/kamil2466/esphome-packages
+      ref: ${component_ref}
+      path: components
+    components: [viessmann_e3]
+    refresh: 1d
+
+viessmann_e3:
+  - id: ${id_prefix}_e3
+    log_unknown: ${log_unknown}
+
+canbus:
+  - id: !extend ${canbus_id}
+    on_frame:
+      - can_id: ${e3_can_id}
+        then:
+          - lambda: id(${id_prefix}_e3)->feed(can_id, x);
+
+sensor:
+  # --- temperatures: Int16 LE, 0.1 °C, first field = actual value ---
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 268
+    name: "${name_prefix} Flow temperature"
+    value_type: S16
+    multiply: 0.1
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 269
+    name: "${name_prefix} Return temperature"
+    value_type: S16
+    multiply: 0.1
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 271
+    name: "${name_prefix} Hot water temperature"
+    value_type: S16
+    multiply: 0.1
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 274
+    name: "${name_prefix} Outside temperature"
+    value_type: S16
+    multiply: 0.1
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 284
+    name: "${name_prefix} Circuit 1 flow temperature"
+    value_type: S16
+    multiply: 0.1
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 320
+    name: "${name_prefix} Heat exchanger inlet temperature"
+    value_type: S16
+    multiply: 0.1
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 396
+    name: "${name_prefix} Hot water setpoint"
+    value_type: S16
+    multiply: 0.1
+    unit_of_measurement: "°C"
+    device_class: temperature
+    accuracy_decimals: 1
+  # --- hydraulics ---
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 318
+    name: "${name_prefix} Water pressure"
+    value_type: S16
+    multiply: 0.1
+    unit_of_measurement: bar
+    device_class: pressure
+    state_class: measurement
+    accuracy_decimals: 1
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 1043
+    name: "${name_prefix} Flow rate"
+    value_type: U16
+    multiply: 0.1
+    unit_of_measurement: "L/h"
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 381
+    offset: 2
+    name: "${name_prefix} Primary pump"
+    value_type: U8
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+  # --- compressor ---
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 2346
+    name: "${name_prefix} Compressor speed"
+    value_type: U8
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 2369
+    offset: 6
+    name: "${name_prefix} Compressor starts"
+    value_type: U32
+    state_class: total_increasing
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 2369
+    offset: 10
+    name: "${name_prefix} Compressor hours"
+    value_type: U32
+    unit_of_measurement: h
+    device_class: duration
+    state_class: total_increasing
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  # --- power ---
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 2486
+    name: "${name_prefix} Compressor electrical power"
+    value_type: S32
+    unit_of_measurement: W
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 2487
+    name: "${name_prefix} Electric heater power"
+    value_type: S32
+    unit_of_measurement: W
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 2496
+    name: "${name_prefix} Thermal power"
+    value_type: S32
+    unit_of_measurement: W
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+
+binary_sensor:
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 2351
+    mask: 0x01
+    name: "${name_prefix} Compressor running"
+    device_class: running
+  - platform: viessmann_e3
+    viessmann_e3_id: ${id_prefix}_e3
+    did: 2352
+    mask: 0x01
+    name: "${name_prefix} Electric heater running"
+    device_class: running

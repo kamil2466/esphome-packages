@@ -1,0 +1,84 @@
+# =====================================================================
+#  Viessmann energy meter E380 CA – CAN, PASSIVE LISTEN ONLY
+#  ESPHome package (no external component needed).
+#
+#  The meter sends every value as its own 8-byte frame (no header),
+#  several times per second. Defaults = meter address 97 (even IDs).
+#  Meter address 98 uses the odd IDs: add 1 to every can_* var
+#  (0x251, 0x255, 0x257, 0x259).
+#
+#  Same canbus setup as vitocal-e3.yaml (250 kbit/s, LISTENONLY).
+#  Vars: canbus_id (required), id_prefix, name_prefix, throttle,
+#        can_power, can_current, can_voltage, can_energy
+#
+#  Frame layout from the ioBroker.e3oncan / open3e projects. Status: testing.
+# =====================================================================
+
+defaults:
+  id_prefix: e380
+  name_prefix: Grid
+  throttle: 5s
+  can_power: "0x250"
+  can_current: "0x254"
+  can_voltage: "0x256"
+  can_energy: "0x258"
+
+canbus:
+  - id: !extend ${canbus_id}
+    on_frame:
+      - can_id: ${can_power}
+        then:
+          - lambda: |-
+              if (x.size() < 8) return;
+              auto s16 = [&](int i) { return (float) (int16_t) (x[i] | (x[i + 1] << 8)); };
+              id(${id_prefix}_p_l1).publish_state(s16(0));
+              id(${id_prefix}_p_l2).publish_state(s16(2));
+              id(${id_prefix}_p_l3).publish_state(s16(4));
+              id(${id_prefix}_p_total).publish_state(s16(6));
+      - can_id: ${can_current}
+        then:
+          - lambda: |-
+              if (x.size() < 8) return;
+              auto s16 = [&](int i) { return (float) (int16_t) (x[i] | (x[i + 1] << 8)); };
+              id(${id_prefix}_i_l1).publish_state(s16(0));
+              id(${id_prefix}_i_l2).publish_state(s16(2));
+              id(${id_prefix}_i_l3).publish_state(s16(4));
+              float pf = x[7] / 100.0f;
+              if (x[6] == 0x04) pf = -pf;
+              id(${id_prefix}_pf).publish_state(pf);
+      - can_id: ${can_voltage}
+        then:
+          - lambda: |-
+              if (x.size() < 8) return;
+              auto s16 = [&](int i) { return (float) (int16_t) (x[i] | (x[i + 1] << 8)); };
+              id(${id_prefix}_u_l1).publish_state(s16(0));
+              id(${id_prefix}_u_l2).publish_state(s16(2));
+              id(${id_prefix}_u_l3).publish_state(s16(4));
+              id(${id_prefix}_freq).publish_state(s16(6) / 100.0f);
+      - can_id: ${can_energy}
+        then:
+          - lambda: |-
+              if (x.size() < 8) return;
+              float imp, exp;
+              uint32_t r = x[0] | (x[1] << 8) | (x[2] << 16) | ((uint32_t) x[3] << 24);
+              memcpy(&imp, &r, 4);
+              r = x[4] | (x[5] << 8) | (x[6] << 16) | ((uint32_t) x[7] << 24);
+              memcpy(&exp, &r, 4);
+              if (imp > 0) id(${id_prefix}_e_import).publish_state(imp / 1000.0f);
+              if (exp > 0) id(${id_prefix}_e_export).publish_state(exp / 1000.0f);
+
+sensor:
+  - { platform: template, id: "${id_prefix}_p_l1", name: "${name_prefix} Power L1", unit_of_measurement: W, device_class: power, state_class: measurement, accuracy_decimals: 0, update_interval: never, filters: [throttle_average: "${throttle}"] }
+  - { platform: template, id: "${id_prefix}_p_l2", name: "${name_prefix} Power L2", unit_of_measurement: W, device_class: power, state_class: measurement, accuracy_decimals: 0, update_interval: never, filters: [throttle_average: "${throttle}"] }
+  - { platform: template, id: "${id_prefix}_p_l3", name: "${name_prefix} Power L3", unit_of_measurement: W, device_class: power, state_class: measurement, accuracy_decimals: 0, update_interval: never, filters: [throttle_average: "${throttle}"] }
+  - { platform: template, id: "${id_prefix}_p_total", name: "${name_prefix} Power", unit_of_measurement: W, device_class: power, state_class: measurement, accuracy_decimals: 0, update_interval: never, filters: [throttle_average: "${throttle}"] }
+  - { platform: template, id: "${id_prefix}_i_l1", name: "${name_prefix} Current L1", unit_of_measurement: A, device_class: current, state_class: measurement, accuracy_decimals: 0, update_interval: never, filters: [throttle: "${throttle}"] }
+  - { platform: template, id: "${id_prefix}_i_l2", name: "${name_prefix} Current L2", unit_of_measurement: A, device_class: current, state_class: measurement, accuracy_decimals: 0, update_interval: never, filters: [throttle: "${throttle}"] }
+  - { platform: template, id: "${id_prefix}_i_l3", name: "${name_prefix} Current L3", unit_of_measurement: A, device_class: current, state_class: measurement, accuracy_decimals: 0, update_interval: never, filters: [throttle: "${throttle}"] }
+  - { platform: template, id: "${id_prefix}_pf", name: "${name_prefix} Power factor", device_class: power_factor, state_class: measurement, accuracy_decimals: 2, update_interval: never, filters: [throttle: "${throttle}"] }
+  - { platform: template, id: "${id_prefix}_u_l1", name: "${name_prefix} Voltage L1", unit_of_measurement: V, device_class: voltage, state_class: measurement, accuracy_decimals: 0, update_interval: never, filters: [throttle_average: "${throttle}"] }
+  - { platform: template, id: "${id_prefix}_u_l2", name: "${name_prefix} Voltage L2", unit_of_measurement: V, device_class: voltage, state_class: measurement, accuracy_decimals: 0, update_interval: never, filters: [throttle_average: "${throttle}"] }
+  - { platform: template, id: "${id_prefix}_u_l3", name: "${name_prefix} Voltage L3", unit_of_measurement: V, device_class: voltage, state_class: measurement, accuracy_decimals: 0, update_interval: never, filters: [throttle_average: "${throttle}"] }
+  - { platform: template, id: "${id_prefix}_freq", name: "${name_prefix} Frequency", unit_of_measurement: Hz, device_class: frequency, state_class: measurement, accuracy_decimals: 2, update_interval: never, filters: [throttle: "${throttle}"] }
+  - { platform: template, id: "${id_prefix}_e_import", name: "${name_prefix} Energy import", unit_of_measurement: kWh, device_class: energy, state_class: total_increasing, accuracy_decimals: 2, update_interval: never, filters: [throttle: 60s] }
+  - { platform: template, id: "${id_prefix}_e_export", name: "${name_prefix} Energy export", unit_of_measurement: kWh, device_class: energy, state_class: total_increasing, accuracy_decimals: 2, update_interval: never, filters: [throttle: 60s] }
