@@ -1,0 +1,253 @@
+# =====================================================================
+#  ORNO OR-WE-529 – 3-phase bidirectional energy meter, Modbus RTU package
+#
+#  Factory: 9600 b/s, 8N1 (EVEN does not work), address 1.
+#  The address can only be changed over Modbus: register 0x1003 (1–247,
+#  FC06). Baud 0x100C (6=9600, 7=19200), parity 0x100D (0 none, 2 even).
+#
+#  Vars:
+#    modbus_id        id of your modbus: component            (required)
+#    address          Modbus address                          (default 1)
+#    id_prefix        unique prefix                           (default orno529)
+#    name_prefix      entity name prefix                      (default "Meter")
+#    update_interval  polling interval                        (default 10s)
+#
+#  Register map: ORNO register list (XLSX) as published with live scans in
+#  the open ESPHome config by jabbas (gist "ORNO OR-WE-529"). Holding
+#  registers, S32 (high word first): V x0.001, A x0.001, W/VA/var x1,
+#  Hz x0.1 (S16), PF x0.001 (S16), energy x0.01 kWh.
+#  Status: testing.
+# =====================================================================
+
+defaults:
+  address: "1"
+  id_prefix: orno529
+  name_prefix: Meter
+  update_interval: 10s
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    command_throttle: 50ms
+    setup_priority: -10
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_u_l1
+    name: "${name_prefix} Voltage L1"
+    register_type: holding
+    address: 0x0400
+    force_new_range: true
+    value_type: S_DWORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_u_l2
+    name: "${name_prefix} Voltage L2"
+    register_type: holding
+    address: 0x0402
+    value_type: S_DWORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_u_l3
+    name: "${name_prefix} Voltage L3"
+    register_type: holding
+    address: 0x0404
+    value_type: S_DWORD
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_i_l1
+    name: "${name_prefix} Current L1"
+    register_type: holding
+    address: 0x0410
+    value_type: S_DWORD
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_i_l2
+    name: "${name_prefix} Current L2"
+    register_type: holding
+    address: 0x0412
+    value_type: S_DWORD
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_i_l3
+    name: "${name_prefix} Current L3"
+    register_type: holding
+    address: 0x0414
+    value_type: S_DWORD
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_p_l1
+    name: "${name_prefix} Power L1"
+    register_type: holding
+    address: 0x041A
+    value_type: S_DWORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_p_l2
+    name: "${name_prefix} Power L2"
+    register_type: holding
+    address: 0x041C
+    value_type: S_DWORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_p_l3
+    name: "${name_prefix} Power L3"
+    register_type: holding
+    address: 0x041E
+    value_type: S_DWORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_p
+    name: "${name_prefix} Power"
+    register_type: holding
+    address: 0x0420
+    value_type: S_DWORD
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_s
+    name: "${name_prefix} Apparent power"
+    register_type: holding
+    address: 0x0428
+    value_type: S_DWORD
+    unit_of_measurement: "VA"
+    device_class: apparent_power
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_q
+    name: "${name_prefix} Reactive power"
+    register_type: holding
+    address: 0x0430
+    value_type: S_DWORD
+    unit_of_measurement: "var"
+    device_class: reactive_power
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_freq
+    name: "${name_prefix} Frequency"
+    register_type: holding
+    address: 0x0432
+    value_type: S_WORD
+    unit_of_measurement: "Hz"
+    device_class: frequency
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [multiply: 0.1]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pf
+    name: "${name_prefix} Power factor"
+    register_type: holding
+    address: 0x0439
+    force_new_range: true
+    value_type: S_WORD
+    device_class: power_factor
+    state_class: measurement
+    accuracy_decimals: 2
+    filters: [multiply: 0.001]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_e_import
+    name: "${name_prefix} Energy import"
+    register_type: holding
+    address: 0x010E
+    force_new_range: true
+    value_type: S_DWORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+    filters: [multiply: 0.01]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_e_export
+    name: "${name_prefix} Energy export"
+    register_type: holding
+    address: 0x0118
+    force_new_range: true
+    value_type: S_DWORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+    filters: [multiply: 0.01]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_er_import
+    name: "${name_prefix} Reactive energy import"
+    register_type: holding
+    address: 0x012C
+    force_new_range: true
+    value_type: S_DWORD
+    unit_of_measurement: "kvarh"
+    state_class: total_increasing
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    filters: [multiply: 0.01]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_er_export
+    name: "${name_prefix} Reactive energy export"
+    register_type: holding
+    address: 0x0136
+    force_new_range: true
+    value_type: S_DWORD
+    unit_of_measurement: "kvarh"
+    state_class: total_increasing
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    filters: [multiply: 0.01]

@@ -1,6 +1,19 @@
-# CHINT DTSU666 three-phase energy meter – Modbus RTU
+# CHINT energy meters – Modbus RTU
 
-Package: [`dtsu666.yaml`](dtsu666.yaml) – status **testing (`main`)**
+| Package | Device |
+|---|---|
+| [`dtsu666.yaml`](dtsu666.yaml) | DTSU666 – 3-phase |
+| [`ddsu666.yaml`](ddsu666.yaml) | DDSU666 – 1-phase |
+
+Status: **testing (`main`)**
+
+## DDSU666
+
+* Must run **Modbus-RTU** (may ship with DL/T 645): protocol register 0x0005 = 2.
+* 9600 b/s, 8 data bits, 2 stop bits. Address = register 0x0006 (often no menu
+  entry – factory address on the label).
+
+## DTSU666
 
 * The meter may come set to the **DL/T 645** protocol – switch it to
   **Modbus-RTU** in its menu.
@@ -29,5 +42,5 @@ packages:
 ```
 
 ## PL – skrót
-Licznik Chint DTSU666. Przełącz w menu protokół na Modbus. 9600, bez parzystości,
+Liczniki Chint DTSU666 (3F) i DDSU666 (1F). DDSU666: adres zmienia się tylko rejestrem 0x0006. DTSU666: Przełącz w menu protokół na Modbus. 9600, bez parzystości,
 2 bity stopu. Wersja Huawei (DTSU666-H) ma inną mapę. Status: testowy.

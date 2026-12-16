@@ -1,0 +1,132 @@
+# =====================================================================
+#  CHINT DDSU666 – 1-phase energy meter, RS485 Modbus RTU package
+#
+#  The meter may ship with the DL/T 645 protocol – it must run Modbus-RTU
+#  (protocol register 0x0005 = 2, or the meter's setup menu if present).
+#  Line: 9600 b/s (register 0x000C = 3), 8 data bits, 2 stop bits.
+#  The Modbus address is register 0x0006 (FC 0x10) – many units have no
+#  menu entry for it; the factory address is printed on the label.
+#
+#  Vars:
+#    modbus_id        id of your modbus: component            (required)
+#    address          Modbus address                          (default 1)
+#    id_prefix        unique prefix                           (default ddsu666)
+#    name_prefix      entity name prefix                      (default "Meter")
+#    update_interval  polling interval                        (default 10s)
+#
+#  Register map: CHINT DDSU666 user manual, Modbus-RTU table.
+#  Holding registers (FC03), IEEE-754 float, 2 registers each:
+#    0x2000 U [V]   0x2002 I [A]   0x2004 P [kW]   0x2006 Q [kvar]
+#    0x200A PF      0x200E F [Hz]  0x4000 Ep [kWh] 0x400A -Ep [kWh]
+#  Status: testing. Huawei / OEM versions (DDSU666-H) use other maps.
+# =====================================================================
+
+defaults:
+  address: "1"
+  id_prefix: ddsu666
+  name_prefix: Meter
+  update_interval: 10s
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    command_throttle: 50ms
+    setup_priority: -10
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_voltage
+    name: "${name_prefix} Voltage"
+    register_type: holding
+    address: 0x2000
+    value_type: FP32
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 1
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_current
+    name: "${name_prefix} Current"
+    register_type: holding
+    address: 0x2002
+    value_type: FP32
+    unit_of_measurement: "A"
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_power
+    name: "${name_prefix} Power"
+    register_type: holding
+    address: 0x2004
+    value_type: FP32
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    filters: [multiply: 1000]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_q
+    name: "${name_prefix} Reactive power"
+    register_type: holding
+    address: 0x2006
+    value_type: FP32
+    unit_of_measurement: "var"
+    device_class: reactive_power
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    filters: [multiply: 1000]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pf
+    name: "${name_prefix} Power factor"
+    register_type: holding
+    address: 0x200A
+    force_new_range: true
+    value_type: FP32
+    device_class: power_factor
+    state_class: measurement
+    accuracy_decimals: 2
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_freq
+    name: "${name_prefix} Frequency"
+    register_type: holding
+    address: 0x200E
+    force_new_range: true
+    value_type: FP32
+    unit_of_measurement: "Hz"
+    device_class: frequency
+    state_class: measurement
+    accuracy_decimals: 2
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_e_import
+    name: "${name_prefix} Energy import"
+    register_type: holding
+    address: 0x4000
+    force_new_range: true
+    value_type: FP32
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_e_export
+    name: "${name_prefix} Energy export"
+    register_type: holding
+    address: 0x400A
+    force_new_range: true
+    value_type: FP32
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
