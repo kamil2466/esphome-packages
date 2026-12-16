@@ -1,0 +1,137 @@
+# Elsner P03/3-Modbus-GPS (art. 30147): everything from p03-3-modbus.yaml
+# plus GPS registers 8–17 (UTC date / time, sun azimuth / elevation,
+# position). All 18 registers are read as one block from register 0.
+# Vars: as p03-3-modbus.yaml. Status: testing.
+
+defaults:
+  address: "1"
+  id_prefix: p03
+  name_prefix: Weather
+  update_interval: 2s
+
+packages:
+  base: !include
+    file: p03-3-modbus.yaml
+    vars:
+      modbus_id: ${modbus_id}
+      address: ${address}
+      id_prefix: ${id_prefix}
+      name_prefix: ${name_prefix}
+      update_interval: ${update_interval}
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_day
+    internal: true
+    register_type: read
+    address: 8
+    value_type: U_WORD
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_month
+    internal: true
+    register_type: read
+    address: 9
+    value_type: U_WORD
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_year
+    internal: true
+    register_type: read
+    address: 10
+    value_type: U_WORD
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_hour
+    internal: true
+    register_type: read
+    address: 11
+    value_type: U_WORD
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_minute
+    internal: true
+    register_type: read
+    address: 12
+    value_type: U_WORD
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_second
+    internal: true
+    register_type: read
+    address: 13
+    value_type: U_WORD
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_azimuth
+    name: "${name_prefix} sun azimuth"
+    register_type: read
+    address: 14
+    value_type: S_WORD
+    unit_of_measurement: "°"
+    accuracy_decimals: 1
+    icon: mdi:sun-compass
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_elevation
+    name: "${name_prefix} sun elevation"
+    register_type: read
+    address: 15
+    value_type: S_WORD
+    unit_of_measurement: "°"
+    accuracy_decimals: 1
+    icon: mdi:sun-angle
+    filters: [ multiply: 0.1 ]
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_longitude
+    name: "${name_prefix} longitude"
+    register_type: read
+    address: 16
+    value_type: S_WORD
+    unit_of_measurement: "°"
+    accuracy_decimals: 2
+    icon: mdi:longitude
+    filters: [ multiply: 0.01 ]
+    entity_category: diagnostic
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_latitude
+    name: "${name_prefix} latitude"
+    register_type: read
+    address: 17
+    value_type: S_WORD
+    unit_of_measurement: "°"
+    accuracy_decimals: 2
+    icon: mdi:latitude
+    filters: [ multiply: 0.01 ]
+    entity_category: diagnostic
+
+binary_sensor:
+  - platform: template
+    id: ${id_prefix}_gps_fix
+    name: "${name_prefix} GPS time"
+    device_class: connectivity
+    entity_category: diagnostic
+    lambda: |-
+      float v = id(${id_prefix}_gps_raw).state;
+      if (std::isnan(v)) return {};
+      return v != 0;
+
+text_sensor:
+  - platform: template
+    id: ${id_prefix}_utc
+    name: "${name_prefix} GPS time (UTC)"
+    entity_category: diagnostic
+    update_interval: 60s
+    lambda: |-
+      float y = id(${id_prefix}_year).state;
+      if (std::isnan(y)) return {};
+      char b[24];
+      snprintf(b, sizeof(b), "%04d-%02d-%02d %02d:%02d",
+               (int) y < 100 ? 2000 + (int) y : (int) y, (int) id(${id_prefix}_month).state,
+               (int) id(${id_prefix}_day).state, (int) id(${id_prefix}_hour).state,
+               (int) id(${id_prefix}_minute).state);
+      return std::string(b);

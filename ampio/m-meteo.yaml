@@ -1,0 +1,167 @@
+# =====================================================================
+#  Ampio M-METEO weather station (PO-049) – Modbus RTU package
+#
+#  Factory: address 2, 9600 8N1 (changed in registers 2001–2006, then
+#  write 1 to 2006). Supply 12–16 V DC.
+#  Input registers (FC04) 1000–1009.
+#  Temperatures: 0.1 °C steps with +1000 offset -> (raw − 1000) / 10.
+#
+#  Vars:
+#    modbus_id        id of your modbus: component            (required)
+#    address          Modbus address                          (default 2)
+#    id_prefix        unique prefix                           (default meteo)
+#    name_prefix      entity name prefix                      (default "Weather")
+#    update_interval  polling interval                        (default 5s)
+#
+#  Written from scratch from the Ampio documentation. Status: testing.
+# =====================================================================
+
+defaults:
+  address: "2"
+  id_prefix: meteo
+  name_prefix: Weather
+  update_interval: 5s
+
+modbus_controller:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+    address: ${address}
+    update_interval: ${update_interval}
+    setup_priority: -10
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_status
+    name: "${name_prefix} status"
+    register_type: read
+    address: 1001
+    value_type: U_WORD
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    disabled_by_default: true
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_rain_raw
+    internal: true
+    register_type: read
+    address: 1002
+    value_type: U_WORD
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_wind_kmh
+    name: "${name_prefix} wind speed"
+    register_type: read
+    address: 1003
+    value_type: U_WORD
+    unit_of_measurement: "km/h"
+    device_class: wind_speed
+    state_class: measurement
+    accuracy_decimals: 1
+    filters: [ multiply: 0.1 ]
+  - platform: template
+    id: ${id_prefix}_wind_ms
+    name: "${name_prefix} wind speed m/s"
+    unit_of_measurement: "m/s"
+    device_class: wind_speed
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: ${update_interval}
+    lambda: |-
+      float v = id(${id_prefix}_wind_kmh).state;
+      return std::isnan(v) ? NAN : v / 3.6f;
+  - platform: copy
+    source_id: ${id_prefix}_wind_kmh
+    id: ${id_prefix}_gust
+    name: "${name_prefix} wind gust (10 min max)"
+    unit_of_measurement: "km/h"
+    device_class: wind_speed
+    accuracy_decimals: 1
+    filters:
+      - max:
+          window_size: 120
+          send_every: 2
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_pressure
+    name: "${name_prefix} pressure"
+    register_type: read
+    address: 1004
+    value_type: U_WORD
+    unit_of_measurement: "hPa"
+    device_class: atmospheric_pressure
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_temperature
+    name: "${name_prefix} temperature (station)"
+    register_type: read
+    address: 1005
+    value_type: U_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: return (x - 1000.0f) / 10.0f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_humidity
+    name: "${name_prefix} humidity"
+    register_type: read
+    address: 1006
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    device_class: humidity
+    state_class: measurement
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_lux_raw
+    internal: true
+    register_type: read
+    address: 1007
+    value_type: U_WORD
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_lux10_raw
+    internal: true
+    register_type: read
+    address: 1008
+    value_type: U_WORD
+  - platform: template
+    id: ${id_prefix}_lux
+    name: "${name_prefix} illuminance"
+    unit_of_measurement: "lx"
+    device_class: illuminance
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: ${update_interval}
+    lambda: |-
+      float a = id(${id_prefix}_lux_raw).state, b = id(${id_prefix}_lux10_raw).state;
+      if (!std::isnan(a) && a < 65535.0f) return a;
+      return std::isnan(b) ? NAN : b * 10.0f;
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_temperature_ext
+    name: "${name_prefix} temperature (DS18B20)"
+    register_type: read
+    address: 1009
+    value_type: U_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: if (x == 0) return NAN; return (x - 1000.0f) / 10.0f;
+
+binary_sensor:
+  - platform: template
+    id: ${id_prefix}_rain
+    name: "${name_prefix} rain"
+    device_class: moisture
+    lambda: |-
+      float v = id(${id_prefix}_rain_raw).state;
+      if (std::isnan(v)) return {};
+      return v != 0;
