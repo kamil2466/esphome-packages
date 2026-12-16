@@ -24,7 +24,13 @@
 #    38/39/40 enable GWC / bypass / humidifier (0/1)
 #    43 holiday [days, 0-30]   44 fireplace function   45 party [min, 0-720]
 #  The live gear is the gear of the active zone in the weekly program – there
-#  is no "set gear now" register. Party mode switches both fans to gear 3.
+#  is no "set gear now" register. The "Gear" select below works around it:
+#  picking 0-3 rewrites the gear of today's active zone (registers 8, 10-18,
+#  clock 51) and puts the original back when the zone ends, the day changes or
+#  "Program" is picked. At most one zone is changed at a time. The weekday comes
+#  from SNTP time on the ESP (needs internet); the time of day comes from the
+#  controller's own clock. Party and holiday still win while they run.
+#  Party mode switches both fans to gear 3.
 #  Status: testing.
 # =====================================================================
 
@@ -174,6 +180,48 @@ sensor:
     accuracy_decimals: 0
     entity_category: diagnostic
 
+
+  # ---- weekly program (for the Gear select) ----
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_clock_raw
+    internal: true
+    register_type: holding
+    address: 51
+    value_type: U_WORD
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_zone1_end
+    internal: true
+    register_type: holding
+    address: 10
+    value_type: U_WORD
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_zone2_end
+    internal: true
+    register_type: holding
+    address: 11
+    value_type: U_WORD
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_zone3_end
+    internal: true
+    register_type: holding
+    address: 12
+    value_type: U_WORD
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_zone4_end
+    internal: true
+    register_type: holding
+    address: 13
+    value_type: U_WORD
+
 binary_sensor:
   - platform: modbus_controller
     modbus_controller_id: ${id_prefix}
@@ -287,3 +335,167 @@ number:
     step: 1
     unit_of_measurement: "d"
     icon: mdi:airplane
+
+  # ---- weekly program (internal, used by the Gear select) ----
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_program_day
+    internal: true
+    address: 8
+    value_type: U_WORD
+    min_value: 0
+    max_value: 6
+    step: 1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_zone1_gear
+    internal: true
+    address: 14
+    value_type: U_WORD
+    min_value: 0
+    max_value: 3
+    step: 1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_zone2_gear
+    internal: true
+    address: 15
+    value_type: U_WORD
+    min_value: 0
+    max_value: 3
+    step: 1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_zone3_gear
+    internal: true
+    address: 16
+    value_type: U_WORD
+    min_value: 0
+    max_value: 3
+    step: 1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_zone4_gear
+    internal: true
+    address: 17
+    value_type: U_WORD
+    min_value: 0
+    max_value: 3
+    step: 1
+
+  - platform: modbus_controller
+    modbus_controller_id: ${id_prefix}
+    id: ${id_prefix}_zone5_gear
+    internal: true
+    address: 18
+    value_type: U_WORD
+    min_value: 0
+    max_value: 3
+    step: 1
+
+time:
+  - platform: sntp
+    id: ${id_prefix}_time
+
+globals:
+  # Zone of today's program whose gear was overridden: day (0 = Sunday), zone 1-5, original gear
+  - id: ${id_prefix}_saved_day
+    type: int
+    restore_value: true
+    initial_value: "-1"
+  - id: ${id_prefix}_saved_zone
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: ${id_prefix}_saved_orig
+    type: int
+    restore_value: true
+    initial_value: "0"
+
+select:
+  - platform: template
+    id: ${id_prefix}_gear
+    name: "${name_prefix} Gear"
+    icon: mdi:fan
+    options: ["Program", "0", "1", "2", "3"]
+    initial_option: "Program"
+    optimistic: true
+    restore_value: true
+    on_value:
+      - script.execute: ${id_prefix}_apply_gear
+
+interval:
+  - interval: 30s
+    then:
+      - script.execute: ${id_prefix}_apply_gear
+
+script:
+  - id: ${id_prefix}_apply_gear
+    mode: single
+    then:
+      - lambda: |-
+          auto now = id(${id_prefix}_time)->now();
+          float clk = id(${id_prefix}_clock_raw)->state;
+          if (!now.is_valid() || std::isnan(clk)) return;
+
+          // Time of day from the controller clock (it picks the zone by its own clock),
+          // weekday from SNTP, shifted when the two clocks sit on opposite sides of midnight.
+          int raw = (int) clk;
+          int ctrl_min = (raw >> 8) * 60 + (raw & 0xFF);
+          int esp_min = now.hour * 60 + now.minute;
+          int diff = ctrl_min - esp_min;
+          int shift = diff < -720 ? 1 : (diff > 720 ? -1 : 0);
+          int today = ((now.day_of_week - 1) + shift + 7) % 7;  // 0 = Sunday
+
+          auto opt = id(${id_prefix}_gear)->current_option();
+          std::string wanted = opt.empty() ? std::string("Program") : std::string(opt.c_str(), opt.size());
+
+          number::Number *gears[5] = {id(${id_prefix}_zone1_gear), id(${id_prefix}_zone2_gear),
+                                      id(${id_prefix}_zone3_gear), id(${id_prefix}_zone4_gear),
+                                      id(${id_prefix}_zone5_gear)};
+          sensor::Sensor *ends[4] = {id(${id_prefix}_zone1_end), id(${id_prefix}_zone2_end),
+                                     id(${id_prefix}_zone3_end), id(${id_prefix}_zone4_end)};
+          auto set_num = [](number::Number *n, float v) { n->make_call().set_value(v).perform(); };
+
+          float pd = id(${id_prefix}_program_day)->state;
+          bool program_is_today = !std::isnan(pd) && (int) pd == today;
+          int zone_now = 1;
+          for (auto *e : ends) {
+            float v = std::isnan(e->state) ? 1440 : e->state;
+            if (v <= ctrl_min) zone_now++;
+          }
+
+          int &sday = id(${id_prefix}_saved_day);
+          int &szone = id(${id_prefix}_saved_zone);
+          int &sorig = id(${id_prefix}_saved_orig);
+
+          // Pass 1: put back the zone we changed once it is no longer the one to override.
+          if (sday >= 0 && szone >= 1 && szone <= 5 &&
+              (wanted == "Program" || sday != today || (program_is_today && szone != zone_now))) {
+            set_num(id(${id_prefix}_program_day), sday);
+            set_num(gears[szone - 1], sorig);
+            bool day_changed = sday != today;
+            sday = -1;
+            if (day_changed) set_num(id(${id_prefix}_program_day), today);
+            return;  // continue on the next run, after fresh reads
+          }
+
+          // Pass 2: apply the wanted gear to today's active zone.
+          if (wanted == "Program") return;
+          if (!program_is_today) {
+            set_num(id(${id_prefix}_program_day), today);
+            return;  // zone ends and gears must be re-read for today first
+          }
+          float cur = gears[zone_now - 1]->state;
+          if (std::isnan(cur)) return;
+          if (sday < 0) {
+            sday = today;
+            szone = zone_now;
+            sorig = (int) cur;
+          }
+          int want = atoi(wanted.c_str());
+          if ((int) cur != want) set_num(gears[zone_now - 1], want);
