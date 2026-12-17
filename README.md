@@ -57,6 +57,7 @@ board or DIN controller running ESPHome that has the right port (RS485 or CAN).
 | Renke RS-GZ-N01 / RS-GZWS-N01 – illuminance (+ T, RH) | [`renke/illuminance.yaml`](renke/) | testing (`main`) |
 | Elsner P03/3-Modbus (-GPS) – weather station (wind, 3× sun, rain) | [`elsner/p03-3-modbus.yaml`](elsner/) | testing (`main`) |
 | Ampio M-METEO – weather station | [`ampio/m-meteo.yaml`](ampio/) | testing (`main`) |
+| Hörmann SupraMatic / ProMatic Series 4 – garage door (HCP bus) | [`hoermann/supramatic4.yaml`](hoermann/) | testing (`main`) |
 | NT18B07 – 7-channel NTC temperature module | [`ntc/nt18b07.yaml`](ntc/) | testing (`main`) |
 | RS485 soil sensor 3-in-1 / 4-in-1 (moisture, temperature, EC, pH) | [`soil/soil-3in1.yaml`](soil/) | testing (`main`) |
 

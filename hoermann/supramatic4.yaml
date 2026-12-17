@@ -1,0 +1,66 @@
+# =====================================================================
+#  Hörmann SupraMatic E/P Series 4, ProMatic Series 4 – HCP bus
+#  (built-in ESPHome component hoermann_hcp)
+#
+#  The motor is the Modbus MASTER, ESPHome answers as the Hörmann UAP1
+#  module (server, address 2). So it needs its OWN RS485 line with a
+#  modbus: in role "server" – it can NOT share a bus with meters,
+#  recuperators etc. (those need role "client").
+#  UART: 57600, EVEN parity, 1 stop bit.
+#  After wiring: run the bus scan on the motor (menu 37 on newer
+#  boards), otherwise the motor ignores the accessory.
+#
+#  Vars:
+#    modbus_id     id of a modbus: with role: server       (required)
+#    id_prefix     unique prefix                           (default garage)
+#    name_prefix   entity name prefix                      (default "Garage")
+#
+#  Status: testing.
+# =====================================================================
+
+defaults:
+  id_prefix: garage
+  name_prefix: Garage
+
+hoermann_hcp:
+  - id: ${id_prefix}
+    modbus_id: ${modbus_id}
+
+cover:
+  - platform: hoermann_hcp
+    hoermann_hcp_id: ${id_prefix}
+    id: ${id_prefix}_door
+    name: "${name_prefix} door"
+    device_class: garage
+
+light:
+  - platform: hoermann_hcp
+    hoermann_hcp_id: ${id_prefix}
+    id: ${id_prefix}_light
+    name: "${name_prefix} light"
+
+button:
+  - platform: hoermann_hcp
+    hoermann_hcp_id: ${id_prefix}
+    vent:
+      name: "${name_prefix} vent position"
+    half_open:
+      name: "${name_prefix} half open"
+
+binary_sensor:
+  - platform: hoermann_hcp
+    hoermann_hcp_id: ${id_prefix}
+    is_connected:
+      name: "${name_prefix} bus connected"
+    actuator_error:
+      name: "${name_prefix} motor error"
+
+text_sensor:
+  - platform: hoermann_hcp
+    hoermann_hcp_id: ${id_prefix}
+    door_state:
+      name: "${name_prefix} door state"
+    version:
+      name: "${name_prefix} motor version"
+    serial_number:
+      name: "${name_prefix} motor serial number"
